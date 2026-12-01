@@ -48,6 +48,12 @@ function mountView() {
       stubs: {
         RouterLinkButton: { props: ['to'], template: '<a><slot /></a>' },
         Message: { template: '<div><slot /></div>' },
+        RulePreview: {
+          name: 'RulePreview',
+          props: ['input', 'disabled'],
+          emits: ['field-errors'],
+          template: '<div />',
+        },
       },
     },
   });
@@ -124,6 +130,28 @@ describe('RuleEditView (create)', () => {
       "undefined field 'staus'",
     );
     expect(state.push).not.toHaveBeenCalled();
+  });
+
+  it('previews the rule as written and shows its field errors', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const preview = wrapper.findComponent({ name: 'RulePreview' });
+    expect(preview.props('disabled')).toBe(true);
+    await wrapper.find('[data-test="rule-name"]').setValue('R');
+    await wrapper.find('[data-test="cel-editor"] textarea').setValue('true');
+    expect(preview.props('disabled')).toBe(false);
+    expect(preview.props('input')()).toMatchObject({
+      name: 'R',
+      trigger: { source: 'evidence', when: 'true' },
+      actions: [],
+    });
+    preview.vm.$emit('field-errors', { 'trigger.when': 'line 1, col 1: bad' });
+    await flushPromises();
+    expect(wrapper.find('[data-test="rule-message"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="cel-errors"]').text()).toContain('bad');
+    preview.vm.$emit('field-errors', {});
+    await flushPromises();
+    expect(wrapper.find('[data-test="rule-message"]').exists()).toBe(false);
   });
 
   it('shows any other failure as a message', async () => {
