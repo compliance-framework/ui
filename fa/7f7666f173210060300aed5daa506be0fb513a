@@ -3,3 +3,6 @@ lisa-design:
 - Completion never suggests map keys after `[` (labels are data); macro-bound variables are offered inside their macro.
 - @codemirror/autocomplete becomes a direct dependency (it was already in the tree transitively).
 - codeEditorStub replaces the async CodeEditor in component specs; fixtures.ts grows per PR with what that PR's specs need.
+
+lisa-selfreview:
+- pass 1 (nit, fixed before commit): no-op ternary on completion option type in cel.ts
