@@ -1,0 +1,2 @@
+lisa-design:
+- RulesView and RuleList are not routed yet (routes and navigation PR); their RouterLinks point at routes that land there, before anything can render them.
