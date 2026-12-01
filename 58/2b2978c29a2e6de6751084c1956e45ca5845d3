@@ -1,0 +1,5 @@
+lisa-design:
+- Field order comes from x-ccf-order (the API stores schemas as jsonb, which doesn't keep key order); unlisted fields follow by name; `on` falls back to lifecycle order.
+- Panels: top-level parameters as one panel ("Appearance" when there are transitions), then one panel per on.<transition>; panelUse greys out transitions the rule can't have (event vs state, repeat panels without a repeat).
+- x-ccf-depends-on hides a field while its sibling toggle is off (rule value, else effective default) but keeps its value.
+- pruneParams drops only what the new action can't take at all (no schema, locked, unknown), keyed by named messages; fixable values (wrong enum, too long) stay for the user to fix.
