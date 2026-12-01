@@ -1,0 +1,4 @@
+lisa-design:
+- The form is collapsed by default and opens on its own for errors; each on.<transition> panel starts open only if it holds values or errors, and new server errors reopen their panels.
+- Panels for transitions the rule can't have are hidden, unless they hold values or errors (shown greyed out so those values can be removed); repeat panels are greyed out until the action has a repeat.
+- Errors for paths the form shows no field for (unknown, hidden or no-schema values) are listed together with a way to remove them, so a degraded action can always be fixed.
