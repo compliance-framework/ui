@@ -1,3 +1,7 @@
 lisa-design:
 - drafts.ts and params.ts are pure helper modules that grow per PR: here only the draft type, draftFromAction, targetSummary and the dotted-path/leaf helpers the read-only action list needs; the editor, target checks and the schema-driven form add theirs in later PRs.
 - The rule detail shows an action's params read-only as dotted-path leaves (`on.repeated.text`), the same paths the operator's locked list and the API's 422 errors use.
+
+lisa-selfreview:
+- pass 1 (fixed before commit): RuleDetailView swallowed an effects load failure and showed "No effects" (CORE-ERR-001) -> EffectTable error prop, tested.
+- pass 1 (fixed before commit): RuleActionList had no spec -> RuleActionList.spec.ts (rows from draftFromAction, params leaves, per-row errors, events, empty state).
