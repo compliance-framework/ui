@@ -1,0 +1,2 @@
+lisa-design:
+- Rule routes are flat siblings under /admin/rules (not nested) so the nav's path-prefix match keeps Rules highlighted on the detail, edit and effect pages; each route is gated on the rule permission the api checks for its main request.
