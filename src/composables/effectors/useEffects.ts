@@ -1,0 +1,55 @@
+import type {
+  Effect,
+  EffectDelivery,
+  EffectHistoryEntry,
+} from '@/types/effectors';
+import { useEffectorRequest } from './request';
+import { EFFECT_LIST_STOP_PATHS, EFFECT_STOP_PATHS } from './stopPaths';
+
+// Effects of a rule, one effect with its document, its history and deliveries (24h), and
+// redelivery (rule:update).
+export function useEffects() {
+  const listReq = useEffectorRequest<Effect[]>('GET', EFFECT_LIST_STOP_PATHS);
+  const getReq = useEffectorRequest<Effect>('GET', EFFECT_STOP_PATHS);
+  const historyReq = useEffectorRequest<EffectHistoryEntry[]>('GET');
+  const deliveriesReq = useEffectorRequest<EffectDelivery[]>('GET');
+  const redeliverReq = useEffectorRequest<Effect>('POST', EFFECT_STOP_PATHS);
+
+  async function listRuleEffects(
+    ruleId: string,
+    state?: string,
+  ): Promise<Effect[]> {
+    return (
+      (await listReq.run(`/api/rules/${ruleId}/effects`, {
+        params: { state },
+      })) ?? []
+    );
+  }
+
+  async function getEffect(id: string): Promise<Effect | undefined> {
+    return getReq.run(`/api/effects/${id}`);
+  }
+
+  async function getEffectHistory(id: string): Promise<EffectHistoryEntry[]> {
+    return (await historyReq.run(`/api/effects/${id}/history`)) ?? [];
+  }
+
+  async function getEffectDeliveries(id: string): Promise<EffectDelivery[]> {
+    return (await deliveriesReq.run(`/api/effects/${id}/deliveries`)) ?? [];
+  }
+
+  /** New generation with transition `redelivered` and the same content. */
+  async function redeliverEffect(id: string): Promise<Effect | undefined> {
+    return redeliverReq.run(`/api/effects/${id}/redeliver`, { data: {} });
+  }
+
+  return {
+    listRuleEffects,
+    getEffect,
+    getEffectHistory,
+    getEffectDeliveries,
+    redeliverEffect,
+    isLoadingEffects: listReq.isLoading,
+    isRedelivering: redeliverReq.isLoading,
+  };
+}
