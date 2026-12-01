@@ -5,3 +5,6 @@ lisa-design:
 - Types follow the PoC api (gusfcarvalho/api effectors-phase1); upstream api routes land later in compliance-framework/api's stack with the same shapes.
 - apiMock runs the real transformRequest and camelcaseKeys with the composable's stop paths, so specs check the wire shapes, not mocks of themselves.
 - The plan's PR 1 (types + all composables, ~1850 counted lines) is split: types/client core here, rule composables and effect/agent composables in the next two PRs.
+
+lisa-selfreview:
+- pass 1: no findings (types match the PoC api; upstream api routes not merged yet, so UI-TYPE-001 is checked against the PoC and the api LLD)
