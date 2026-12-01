@@ -1,3 +1,6 @@
 lisa-design:
 - rulesFromConflict accepts several 409 body shapes ({errors:{rules}} is the PoC api's; {rules}, {data:{rules}}, {data:[...]} tolerated) until the upstream route PR pins it; error bodies bypass camelCase, so it reads rule-id/rule-name too.
 - A 404 on GET /api/admin/agents/{id}/effector means "never set up as an effector", not an error.
+
+lisa-selfreview:
+- pass 1: no findings
