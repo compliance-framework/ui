@@ -2,3 +2,8 @@ lisa-design:
 - The Effector tab is gated like the Configuration tab (agent:read); editing the base URL needs isAdmin (admin:manage), matching the api route guards.
 - Rule names in the tab's "used by" list are plain text until the rule routes land (routes and navigation PR), so the tab never links to a route that doesn't exist yet.
 - Agent delete goes through useAgentEffector.deleteAgent: a 409 lists the rules using the agent and the user confirms deleting them with ?confirm=delete-rules.
+
+lisa-selfreview:
+- pass 1 (fixed before commit): RouterLink to admin-rule-detail would throw before the rule routes exist (tab is reachable via AgentsView) -> plain text for now.
+- pass 1 (fixed before commit): a server base-URL error stayed after editing the field -> cleared on edit, tested.
+- pass 1 (fixed before commit): format.ts had no tests -> format.spec.ts.
