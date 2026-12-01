@@ -1,0 +1,246 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AxiosError, AxiosHeaders } from 'axios';
+import AgentEffectorTab from '../AgentEffectorTab.vue';
+import type { AgentEffector, AgentEffectorStatus } from '@/types/effectors';
+
+const state = vi.hoisted(() => ({
+  getAgentEffector: vi.fn(),
+  setBaseUrl: vi.fn(),
+  resync: vi.fn(),
+  toastAdd: vi.fn(),
+}));
+
+vi.mock('primevue/usetoast', () => ({
+  useToast: () => ({ add: state.toastAdd }),
+}));
+vi.mock('@/composables/effectors', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/composables/effectors')>()),
+  useAgentEffector: () => ({
+    getAgentEffector: state.getAgentEffector,
+    setBaseUrl: state.setBaseUrl,
+    resync: state.resync,
+  }),
+}));
+
+const stubs = { RouterLink: { props: ['to'], template: '<a><slot /></a>' } };
+
+function view(over: Partial<AgentEffector> = {}): AgentEffector {
+  return {
+    agent: 'ag',
+    agentName: 'platform-notify',
+    baseUrl: 'https://agent.example',
+    webhookUrl: 'https://agent.example/v1/webhook',
+    status: 'ready',
+    verifiedAt: '2026-01-01T00:00:00Z',
+    resyncRequested: false,
+    instances: [
+      {
+        instanceId: '3c9e0000-1111',
+        version: '1.9.0',
+        revision: 2,
+        registeredAt: '2026-01-01T00:00:00Z',
+        heartbeatAt: new Date().toISOString(),
+        fresh: true,
+      },
+      {
+        instanceId: '4d000000-2222',
+        version: '1.8.0',
+        revision: 1,
+        registeredAt: '2026-01-01T00:00:00Z',
+        fresh: false,
+      },
+    ],
+    actions: [
+      {
+        name: 'notify-platform',
+        description: 'Short alert',
+        plugin: 'slack',
+        effect: 'notify',
+        ruleKinds: ['state', 'event'],
+        targets: {
+          include: ['slack-channel:#platform-*'],
+          exclude: ['slack-channel:#platform-secret'],
+        },
+        targetSchemes: [],
+        fresh: true,
+      },
+    ],
+    usedBy: [
+      {
+        ruleId: 'r1',
+        ruleName: 'Payments',
+        ruleActionId: 'a1',
+        effectorAction: 'notify-platform',
+        status: 'ok',
+      },
+      {
+        ruleId: 'r1',
+        ruleName: 'Payments',
+        ruleActionId: 'a2',
+        effectorAction: 'notify-platform',
+        status: 'degraded',
+      },
+      {
+        ruleId: 'r2',
+        ruleName: 'Baseline',
+        ruleActionId: 'a3',
+        effectorAction: 'notify-platform',
+        status: 'ok',
+      },
+    ],
+    deliveries: { attempts: 1000, delivered: 998, failed: 2 },
+    ...over,
+  };
+}
+
+function mountTab(isAdmin = true) {
+  return mount(AgentEffectorTab, {
+    props: { agentId: 'ag', isAdmin },
+    global: { stubs },
+  });
+}
+
+beforeEach(() => vi.clearAllMocks());
+
+describe('AgentEffectorTab', () => {
+  it.each<[AgentEffectorStatus, string]>([
+    ['not-set', 'No base URL is set'],
+    ['pending-verify', 'Waiting for the agent to answer'],
+    ['ready', 'effects are delivered'],
+    ['failing', 'Deliveries to this agent are failing'],
+  ])('explains the %s status', async (status, text) => {
+    state.getAgentEffector.mockResolvedValue(
+      view({ status, ...(status === 'not-set' ? { baseUrl: undefined } : {}) }),
+    );
+    const wrapper = mountTab();
+    await flushPromises();
+    expect(wrapper.find('[data-test="effector-status"]').text()).toBe(status);
+    expect(wrapper.find('[data-test="effector-status-text"]').text()).toContain(
+      text,
+    );
+  });
+
+  it('shows instances, registered actions, users and deliveries', async () => {
+    state.getAgentEffector.mockResolvedValue(view());
+    const wrapper = mountTab();
+    await flushPromises();
+    const instances = wrapper.find('[data-test="effector-instances"]').text();
+    expect(instances).toContain('3c9e0000');
+    expect(instances).toContain('1.9.0');
+    expect(instances).toContain('fresh');
+    expect(instances).toContain('stale');
+    const actions = wrapper.find('[data-test="effector-actions"]').text();
+    expect(actions).toContain('notify-platform');
+    expect(actions).toContain('state, event');
+    expect(actions).toContain('except slack-channel:#platform-secret');
+    expect(wrapper.find('[data-test="effector-used-by"]').text()).toBe(
+      '3 rule action(s) in 2 rule(s) (1 degraded).',
+    );
+    expect(
+      wrapper
+        .findAll('[data-test="effector-used-by-rule"]')
+        .map((r) => r.text()),
+    ).toEqual(['Payments', 'Payments', 'Baseline']);
+    expect(wrapper.find('[data-test="effector-deliveries"]').text()).toBe(
+      '99.8% delivered (998 of 1000, 2 failed)',
+    );
+  });
+
+  it('treats an agent without an effector side as not-set', async () => {
+    state.getAgentEffector.mockResolvedValue(undefined);
+    const wrapper = mountTab();
+    await flushPromises();
+    expect(wrapper.find('[data-test="effector-status"]').text()).toBe(
+      'not-set',
+    );
+    expect(wrapper.find('[data-test="effector-resync"]').exists()).toBe(false);
+  });
+
+  it('checks the base URL is https and saves it', async () => {
+    state.getAgentEffector.mockResolvedValue(
+      view({ status: 'not-set', baseUrl: undefined }),
+    );
+    state.setBaseUrl.mockResolvedValue(
+      view({ status: 'pending-verify', baseUrl: 'https://new.example' }),
+    );
+    const wrapper = mountTab();
+    await flushPromises();
+    const input = wrapper.find('[data-test="effector-base-url"]');
+    const save = wrapper.find('[data-test="effector-base-url-save"]');
+    await input.setValue('http://new.example');
+    expect(
+      wrapper.find('[data-test="effector-base-url-error"]').text(),
+    ).toContain('https');
+    expect(save.attributes('disabled')).toBeDefined();
+    await input.setValue('https://new.example');
+    expect(wrapper.find('[data-test="effector-base-url-error"]').exists()).toBe(
+      false,
+    );
+    await wrapper
+      .find('[data-test="effector-base-url-form"]')
+      .trigger('submit');
+    await flushPromises();
+    expect(state.setBaseUrl).toHaveBeenCalledWith('ag', 'https://new.example');
+    expect(wrapper.find('[data-test="effector-status"]').text()).toBe(
+      'pending-verify',
+    );
+  });
+
+  it('shows the API error for the base URL', async () => {
+    state.getAgentEffector.mockResolvedValue(view());
+    const err = new AxiosError('422', '422');
+    err.response = {
+      status: 422,
+      data: { errors: { 'base-url': 'must be https' } },
+      statusText: '',
+      headers: {},
+      config: { headers: new AxiosHeaders() },
+    };
+    state.setBaseUrl.mockRejectedValue(err);
+    const wrapper = mountTab();
+    await flushPromises();
+    await wrapper
+      .find('[data-test="effector-base-url"]')
+      .setValue('https://other.example');
+    await wrapper
+      .find('[data-test="effector-base-url-form"]')
+      .trigger('submit');
+    await flushPromises();
+    expect(wrapper.find('[data-test="effector-base-url-error"]').text()).toBe(
+      'must be https',
+    );
+    await wrapper
+      .find('[data-test="effector-base-url"]')
+      .setValue('https://third.example');
+    expect(wrapper.find('[data-test="effector-base-url-error"]').exists()).toBe(
+      false,
+    );
+  });
+
+  it('resyncs', async () => {
+    state.getAgentEffector.mockResolvedValue(view());
+    state.resync.mockResolvedValue(undefined);
+    const wrapper = mountTab();
+    await flushPromises();
+    await wrapper.find('[data-test="effector-resync"]').trigger('click');
+    await flushPromises();
+    expect(state.resync).toHaveBeenCalledWith('ag');
+    expect(state.toastAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ summary: 'Resync requested' }),
+    );
+  });
+
+  it('is read-only without admin:manage', async () => {
+    state.getAgentEffector.mockResolvedValue(view());
+    const wrapper = mountTab(false);
+    await flushPromises();
+    expect(wrapper.find('[data-test="effector-base-url-form"]').exists()).toBe(
+      false,
+    );
+    expect(wrapper.find('[data-test="effector-resync"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="effector-instances"]').exists()).toBe(
+      true,
+    );
+  });
+});

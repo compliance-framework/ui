@@ -142,6 +142,7 @@
               <Tab value="details">Details</Tab>
               <Tab v-if="isAdmin" value="keys">Service Account Keys</Tab>
               <Tab v-if="canReadConfig" value="config">Configuration</Tab>
+              <Tab v-if="canReadConfig" value="effector">Effector</Tab>
             </TabList>
             <TabPanels>
               <TabPanel value="details">
@@ -303,6 +304,14 @@
                   v-if="activeTab === 'config'"
                   :key="selectedAgent.id"
                   :agent="selectedAgent"
+                />
+              </TabPanel>
+              <TabPanel v-if="canReadConfig" value="effector">
+                <AgentEffectorTab
+                  v-if="activeTab === 'effector'"
+                  :key="selectedAgent.id"
+                  :agent-id="selectedAgent.id"
+                  :is-admin="isAdmin"
                 />
               </TabPanel>
             </TabPanels>
@@ -506,6 +515,8 @@ import TabPanel from '@/volt/TabPanel.vue';
 import TabPanels from '@/volt/TabPanels.vue';
 import { decamelizeKeys, useDataApi } from '@/composables/axios';
 import { usePermissions } from '@/composables/usePermissions';
+import { useAgentEffector } from '@/composables/effectors';
+import type { RuleRef } from '@/types/effectors';
 import { ACTIONS, RESOURCES } from '@/constants/permissions';
 
 import { useConfigStore } from '@/stores/config';
@@ -523,9 +534,12 @@ import type {
 const AgentConfigTab = defineAsyncComponent(
   () => import('@/components/agents/config/AgentConfigTab.vue'),
 );
+const AgentEffectorTab = defineAsyncComponent(
+  () => import('@/components/effectors/AgentEffectorTab.vue'),
+);
 
 type AgentDialogMode = 'create' | 'edit';
-type AgentTab = 'details' | 'keys' | 'config';
+type AgentTab = 'details' | 'keys' | 'config' | 'effector';
 
 interface AgentFormData {
   name: string;
@@ -622,11 +636,8 @@ const {
   { immediate: false },
 );
 
-const { execute: executeDeleteAgent } = useDataApi<void>(
-  null,
-  { method: 'DELETE' },
-  { immediate: false },
-);
+// Deleting an agent deletes the rules that use it: the API answers 409 with them first.
+const { deleteAgent: requestDeleteAgent } = useAgentEffector();
 
 const {
   data: agentKeys,
@@ -915,10 +926,14 @@ function confirmDeleteAgent(agent: Agent) {
   });
 }
 
-async function deleteAgent(agent: Agent) {
+async function deleteAgent(agent: Agent, confirmDeleteRules = false) {
   try {
     const deletedSelectedAgent = selectedAgentId.value === agent.id;
-    await executeDeleteAgent(`/api/admin/agents/${agent.id}`);
+    const result = await requestDeleteAgent(agent.id, confirmDeleteRules);
+    if (!result.deleted) {
+      confirmDeleteAgentRules(agent, result.rules);
+      return;
+    }
     if (deletedSelectedAgent) {
       selectedAgentId.value = null;
       agentKeys.value = [];
@@ -927,7 +942,9 @@ async function deleteAgent(agent: Agent) {
     toast.add({
       severity: 'success',
       summary: 'Agent Deleted',
-      detail: 'Agent deleted successfully.',
+      detail: confirmDeleteRules
+        ? 'Agent and the rules using it deleted successfully.'
+        : 'Agent deleted successfully.',
       life: 3000,
     });
   } catch (error) {
@@ -938,6 +955,27 @@ async function deleteAgent(agent: Agent) {
       life: 4000,
     });
   }
+}
+
+// The agent is used by rules: list them, and delete them with the agent on confirm.
+function confirmDeleteAgentRules(agent: Agent, rules: RuleRef[]) {
+  const names = rules.map((r) => `"${r.name}"`).join(', ');
+  confirm.require({
+    header: 'Delete Agent and Its Rules',
+    message: `"${agent.name}" is used by ${rules.length} rule(s): ${names}. Deleting the agent deletes these rules too; their effects on other agents are cleared. This action cannot be undone.`,
+    rejectProps: {
+      label: 'Cancel',
+      severity: 'secondary',
+      outlined: true,
+    },
+    acceptProps: {
+      label: 'Delete agent and rules',
+      severity: 'danger',
+    },
+    accept: async () => {
+      await deleteAgent(agent, true);
+    },
+  });
 }
 
 function openCreateKeyDialog() {
