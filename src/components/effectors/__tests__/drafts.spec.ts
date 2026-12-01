@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  acceptedSchemes,
   actionInputFrom,
+  checkIdentity,
+  patternMatches,
+  splitIdentity,
   draftFromAction,
   emptyRuleForm,
   isDuration,
   ruleInputFrom,
 } from '../drafts';
+import { validateActionDraft } from '../validate';
+import { slackAction } from './fixtures';
 import type { RuleAction } from '@/types/effectors';
 
 describe('drafts', () => {
@@ -49,5 +55,101 @@ describe('drafts', () => {
       trigger: { source: 'evidence', when: 'true', for: '7d' },
       actions: [{ effector: { agent: 'ag' } }],
     });
+  });
+
+  it('checks identities against the scheme and its value-pattern', () => {
+    expect(checkIdentity('', slackAction)).toMatch(/Enter/);
+    expect(checkIdentity('platform', slackAction)).toMatch(/scheme:value/);
+    expect(checkIdentity('Bad:x', slackAction)).toMatch(/not a valid scheme/);
+    expect(checkIdentity('github-repo:x', slackAction)).toMatch(
+      /doesn't accept the github-repo scheme \(accepts slack-channel\)/,
+    );
+    expect(checkIdentity('slack-channel:platform', slackAction)).toMatch(
+      /must match/,
+    );
+    expect(
+      checkIdentity('slack-channel:#platform-alerts', slackAction),
+    ).toBeUndefined();
+    // The action's include patterns (slack-channel:#platform-*) apply too.
+    expect(checkIdentity('slack-channel:#general', slackAction)).toMatch(
+      /only targets slack-channel:#platform-\*/,
+    );
+    expect(
+      checkIdentity('slack-channel:#platform-secret', {
+        ...slackAction,
+        targets: {
+          include: ['slack-channel:#platform-*'],
+          exclude: ['slack-channel:#platform-secret'],
+        },
+      }),
+    ).toMatch(/excludes slack-channel:#platform-secret/);
+    // Without an action, only the syntax is checked.
+    expect(checkIdentity('anything:goes')).toBeUndefined();
+  });
+
+  it('narrows schemes to the accepted ones and checks against them', () => {
+    const action = {
+      ...slackAction,
+      targetSchemes: [
+        ...slackAction.targetSchemes,
+        { name: 'slack-user', valuePattern: 'U[A-Z0-9]+' },
+      ],
+      acceptedSchemes: slackAction.targetSchemes,
+    };
+    expect(acceptedSchemes(action).map((s) => s.name)).toEqual([
+      'slack-channel',
+    ]);
+    // Declared by the plugin but not accepted by this action.
+    expect(checkIdentity('slack-user:U123', action)).toMatch(
+      /doesn't accept the slack-user scheme \(accepts slack-channel\)/,
+    );
+    // Older APIs without accepted-schemes: every declared scheme.
+    expect(acceptedSchemes(slackAction)).toBe(slackAction.targetSchemes);
+    expect(acceptedSchemes(undefined)).toEqual([]);
+  });
+
+  it('splits identities and matches target globs like the API', () => {
+    expect(splitIdentity('slack-channel:#a:b')).toEqual({
+      scheme: 'slack-channel',
+      value: '#a:b',
+    });
+    expect(splitIdentity('plain')).toEqual({ scheme: '', value: 'plain' });
+    expect(patternMatches('slack-handle:*', 'slack-handle:alice')).toBe(true);
+    expect(patternMatches('slack-handle:*', 'slack-user:alice')).toBe(false);
+    expect(
+      patternMatches(
+        'github-repo:github.com/acme/*',
+        'github-repo:github.com/acme/x/y',
+      ),
+    ).toBe(false);
+    expect(
+      patternMatches(
+        'github-repo:github.com/**',
+        'github-repo:github.com/acme/x',
+      ),
+    ).toBe(true);
+    expect(patternMatches('x:a?c', 'x:abc')).toBe(true);
+    expect(patternMatches('x:a.c', 'x:abc')).toBe(false);
+    expect(patternMatches('x:a\\*', 'x:a*')).toBe(true);
+    expect(patternMatches('x:a\\*', 'x:ab')).toBe(false);
+  });
+
+  it('validates timing fields', () => {
+    const errors = validateActionDraft(
+      {
+        ...draftFromAction({
+          id: 'a',
+          effector: { agent: 'ag', action: 'notify' },
+          target: { identity: 'slack-channel:#platform-a' },
+          status: 'ok',
+          createdAt: '',
+          updatedAt: '',
+        }),
+        delay: '1w',
+        maxRepeats: 2,
+      },
+      slackAction,
+    );
+    expect(Object.keys(errors).sort()).toEqual(['delay', 'max-repeats']);
   });
 });

@@ -1,4 +1,4 @@
-import type { Effect, RuleSource } from '@/types/effectors';
+import type { Effect, EffectorAction, RuleSource } from '@/types/effectors';
 
 // The evidence source as GET /api/rules/sources declares it (after camelCasing; field names
 // are values and stay verbatim).
@@ -79,4 +79,28 @@ export const effect: Effect = {
   ],
   createdAt: '',
   updatedAt: '',
+};
+
+export const slackAction: EffectorAction = {
+  agent: 'agent-notify',
+  agentName: 'platform-notify',
+  name: 'notify-platform',
+  description: 'Short alert to platform channels',
+  plugin: 'slack',
+  effect: 'notify',
+  ruleKinds: ['state', 'event'],
+  targets: { include: ['slack-channel:#platform-*'], exclude: [] },
+  targetSchemes: [
+    {
+      name: 'slack-channel',
+      valuePattern: '#[a-z0-9_-]+',
+      description: 'channel name with #',
+      example: 'slack-channel:#platform',
+    },
+  ],
+  publishTargets: false,
+  supportsExceptions: false,
+  observations: [],
+  fresh: true,
+  instances: 1,
 };
