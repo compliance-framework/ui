@@ -2,3 +2,7 @@ lisa-design:
 - A new rule's actions are drafts sent with the create (one request, the API validates them together); a saved rule's actions are resources, so each add, edit and remove is its own request and unchanged actions keep their effects. Removing a saved action asks first (its effects are cleared).
 - The create's actions[i] field errors are shown on row i and, when that action is opened, inside the dialog.
 - The editor lists only state-rule effector actions (phase 1 writes state rules only).
+
+lisa-selfreview:
+- pass 1 (fixed before commit): an effector-actions load failure left an empty picker saying no agent registered actions (CORE-ERR-001) -> warning toast with the reason, tested.
+- pass 1 (fixed before commit): removing a draft left positional actions[i] errors on the wrong rows -> dropped on removal, tested.
