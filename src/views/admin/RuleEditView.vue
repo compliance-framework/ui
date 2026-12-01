@@ -49,7 +49,22 @@
         >
           Actions
         </h2>
-        <RuleActionList :actions="actions" :errors="fieldErrors" />
+        <p class="text-sm text-gray-500 dark:text-slate-400 mb-4">
+          <template v-if="isEdit">
+            Each change to an action is saved on its own; unchanged actions keep
+            their effects.
+          </template>
+          <template v-else> Actions are saved with the rule. </template>
+        </p>
+        <RuleActionList
+          :actions="actions"
+          editable
+          :disabled="saving"
+          :errors="fieldErrors"
+          @add="openAction()"
+          @edit="openAction"
+          @remove="removeAction"
+        />
       </PageCard>
 
       <PageCard>
@@ -86,11 +101,23 @@
       </div>
     </template>
   </div>
+
+  <RuleActionDialog
+    v-model:visible="actionDialog"
+    :action="editingIndex === undefined ? undefined : actions[editingIndex]"
+    :effector-actions="effectorActions"
+    :source="selectedSource"
+    :errors="actionErrors"
+    :message="actionMessage"
+    :saving="actionSaving"
+    @save="saveAction"
+  />
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useConfirm } from 'primevue/useconfirm';
 import { useToast } from 'primevue/usetoast';
 import Message from '@/volt/Message.vue';
 import PrimaryButton from '@/volt/PrimaryButton.vue';
@@ -100,9 +127,11 @@ import PageCard from '@/components/PageCard.vue';
 import RouterLinkButton from '@/components/RouterLinkButton.vue';
 import RuleForm from '@/components/effectors/RuleForm.vue';
 import RuleActionList from '@/components/effectors/RuleActionList.vue';
+import RuleActionDialog from '@/components/effectors/RuleActionDialog.vue';
 import RulePreview from '@/components/effectors/RulePreview.vue';
 import RuleErrors from '@/components/effectors/RuleErrors.vue';
 import {
+  actionInputFrom,
   draftFromAction,
   emptyRuleForm,
   isDuration,
@@ -114,31 +143,48 @@ import {
 import {
   errorMessage,
   fieldErrorsOf,
+  scopedFieldErrors,
+  useEffectorActions,
+  useRuleActions,
   useRules,
   useRuleSources,
   type FieldErrors,
 } from '@/composables/effectors';
-import type { Rule, RuleAction, RuleError } from '@/types/effectors';
+import type {
+  EffectorAction,
+  Rule,
+  RuleAction,
+  RuleError,
+  RuleKind,
+} from '@/types/effectors';
 
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+const confirm = useConfirm();
 
 const ruleId = computed(() =>
   typeof route.params.id === 'string' ? route.params.id : undefined,
 );
 const isEdit = computed(() => !!ruleId.value);
 
-const { sources } = useRuleSources();
+const { sources, sourceByName } = useRuleSources();
 const { getRule, createRule, updateRule } = useRules();
+const { createAction, updateAction, deleteAction } = useRuleActions();
+const { listEffectorActions } = useEffectorActions();
 
 const form = ref<RuleFormModel>(emptyRuleForm());
 const actions = ref<RuleActionDraft[]>([]);
+const effectorActions = shallowRef<EffectorAction[]>([]);
 const fieldErrors = shallowRef<FieldErrors>({});
 const warnings = shallowRef<string[]>([]);
 const message = ref<string>();
 const saving = ref(false);
 const loadFailed = ref(false);
+
+const selectedSource = computed(() => sourceByName(form.value.source));
+// The editor writes state rules (`when`) only, in phase 1.
+const ruleKind: RuleKind = 'state';
 
 const cancelRoute = computed(() =>
   ruleId.value
@@ -181,6 +227,18 @@ function onPreviewErrors(errors: FieldErrors) {
 }
 
 onMounted(async () => {
+  try {
+    effectorActions.value = await listEffectorActions({ kind: ruleKind });
+  } catch (error) {
+    // The editor still works (saved actions keep their values); say why the picker is empty.
+    effectorActions.value = [];
+    toast.add({
+      severity: 'warn',
+      summary: 'Effector actions unavailable',
+      detail: errorMessage(error, 'Failed to load the effector actions.'),
+      life: 6000,
+    });
+  }
   if (ruleId.value) {
     try {
       const rule = await getRule(ruleId.value);
@@ -244,5 +302,108 @@ async function save() {
   } finally {
     saving.value = false;
   }
+}
+
+// ── Actions ──────────────────────────────────────────────────────────────────────────
+
+const actionDialog = ref(false);
+const editingIndex = ref<number>();
+const actionErrors = shallowRef<FieldErrors>({});
+const actionMessage = ref<string>();
+const actionSaving = ref(false);
+
+function openAction(index?: number) {
+  editingIndex.value = index;
+  // A new rule's actions are saved with it: show the create's errors for this one.
+  actionErrors.value =
+    !ruleId.value && index !== undefined
+      ? scopedFieldErrors(fieldErrors.value, `actions[${index}].`)
+      : {};
+  actionMessage.value = undefined;
+  actionDialog.value = true;
+}
+
+async function saveAction(draft: RuleActionDraft) {
+  const index = editingIndex.value;
+  if (!ruleId.value) {
+    // A new rule: actions are drafts, sent with the rule.
+    if (index === undefined) actions.value = [...actions.value, draft];
+    else actions.value = actions.value.map((a, i) => (i === index ? draft : a));
+    fieldErrors.value = Object.fromEntries(
+      Object.entries(fieldErrors.value).filter(
+        ([k]) => !k.startsWith(`actions[${index ?? -1}].`),
+      ),
+    );
+    actionDialog.value = false;
+    return;
+  }
+  actionSaving.value = true;
+  actionErrors.value = {};
+  actionMessage.value = undefined;
+  try {
+    const input = actionInputFrom(draft);
+    const saved = draft.id
+      ? await updateAction(ruleId.value, draft.id, input)
+      : await createAction(ruleId.value, input);
+    if (saved) {
+      const next = draftFromAction(saved);
+      actions.value =
+        index === undefined
+          ? [...actions.value, next]
+          : actions.value.map((a, i) => (i === index ? next : a));
+      if (saved.warnings?.length) {
+        toast.add({
+          severity: 'warn',
+          summary: 'Action saved with warnings',
+          detail: saved.warnings.join('; '),
+          life: 8000,
+        });
+      }
+    }
+    actionDialog.value = false;
+  } catch (error) {
+    const fields = fieldErrorsOf(error);
+    if (fields) actionErrors.value = fields;
+    else
+      actionMessage.value = errorMessage(error, 'Failed to save the action.');
+  } finally {
+    actionSaving.value = false;
+  }
+}
+
+function removeAction(index: number) {
+  const draft = actions.value[index];
+  if (!ruleId.value || !draft?.id) {
+    actions.value = actions.value.filter((_, i) => i !== index);
+    // The create's `actions[i].` errors are positional: after a removal they'd land on
+    // the wrong rows, so drop them (the next save reports them again).
+    fieldErrors.value = Object.fromEntries(
+      Object.entries(fieldErrors.value).filter(
+        ([k]) => !k.startsWith('actions['),
+      ),
+    );
+    return;
+  }
+  const id = ruleId.value;
+  const actionId = draft.id;
+  confirm.require({
+    header: 'Remove action',
+    message: `Remove ${draft.agentName || draft.agent} / ${draft.action}? Its effects are cleared.`,
+    rejectProps: { label: 'Cancel', severity: 'secondary', outlined: true },
+    acceptProps: { label: 'Remove', severity: 'danger' },
+    accept: async () => {
+      try {
+        await deleteAction(id, actionId);
+        actions.value = actions.value.filter((a) => a.id !== actionId);
+      } catch (error) {
+        toast.add({
+          severity: 'error',
+          summary: 'Remove failed',
+          detail: errorMessage(error, 'Failed to remove the action.'),
+          life: 4000,
+        });
+      }
+    },
+  });
 }
 </script>
