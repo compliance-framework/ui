@@ -185,6 +185,7 @@ describe('LeftSideNav', () => {
         'Workflow Definitions',
         'Evidence Filters',
         'Agents',
+        'Rules',
         'Import',
       ],
       'Control Definitions': ['Catalogs', 'Profiles', 'Control Links'],
