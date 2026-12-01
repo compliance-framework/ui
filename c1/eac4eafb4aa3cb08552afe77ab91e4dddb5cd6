@@ -2,3 +2,6 @@ lisa-design:
 - The editor lands in steps: this PR has the trigger form and save (actions listed read-only, a new rule is created without actions); the preview and the action dialog are wired in by the next PRs.
 - A rule save that returns warnings stays on the page so the warnings are seen; trigger.when warnings show under the expression, others above the form.
 - The source can't change after create (the api treats it as immutable); the select is disabled when editing.
+
+lisa-selfreview:
+- pass 1: no findings (new spec covers create, 422 field errors, other failures, edit save, warnings, load failure)
