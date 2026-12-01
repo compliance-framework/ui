@@ -1,0 +1,5 @@
+lisa-design:
+- CEL highlighting is a CodeMirror StreamLanguage (no Lezer grammar): enough for identifiers, strings, numbers, operators; completion is a pure function over the text before the cursor (testable without an editor).
+- Completion never suggests map keys after `[` (labels are data); macro-bound variables are offered inside their macro.
+- @codemirror/autocomplete becomes a direct dependency (it was already in the tree transitively).
+- codeEditorStub replaces the async CodeEditor in component specs; fixtures.ts grows per PR with what that PR's specs need.
