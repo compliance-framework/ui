@@ -1,0 +1,5 @@
+lisa-design:
+- The params form shows for a picked action that takes parameters, or when the draft holds values (so values on an action without a schema can be removed); it's keyed by the action, so switching action rebuilds it.
+- Switching action prunes params to what the new action can take (pruneParams), replacing the earlier "drop them all".
+- validateActionDraft checks params only against a registered action; an unregistered one is left to the API.
+- The rule kind (state, in phase 1) flows editor -> dialog -> form so only the transitions the rule can have are shown.
