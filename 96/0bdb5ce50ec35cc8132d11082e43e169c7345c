@@ -1,0 +1,5 @@
+lisa-design:
+- Picking an effector action narrows the target scheme to a dropdown of the schemes that action accepts; the value is typed with the scheme's format, example and the action's include patterns as hints. Without accepted schemes (no action yet) the identity is free text.
+- Switching action keeps the identity only if the new action accepts its scheme; picking another scheme starts the value over.
+- Until the params form lands (next PRs), switching to another action drops the rule's params (they belong to the old action's schema); the params form PR replaces this with pruning to what the new action takes.
+- An action no longer registered stays selectable as "(not registered)" so a degraded rule action can still be edited.
