@@ -1,4 +1,9 @@
-import type { Effect, EffectorAction, RuleSource } from '@/types/effectors';
+import type {
+  Effect,
+  EffectorAction,
+  EffectorTargetScheme,
+  RuleSource,
+} from '@/types/effectors';
 
 // The evidence source as GET /api/rules/sources declares it (after camelCasing; field names
 // are values and stay verbatim).
@@ -103,4 +108,66 @@ export const slackAction: EffectorAction = {
   observations: [],
   fresh: true,
   instances: 1,
+};
+
+export const githubAction: EffectorAction = {
+  ...slackAction,
+  agent: 'agent-github',
+  agentName: 'platform-github',
+  name: 'apply-branch-baseline',
+  description: 'Re-apply the branch protection baseline',
+  plugin: 'github-settings',
+  effect: 'remediate-apply',
+  ruleKinds: ['state'],
+  targets: { include: ['github-repo:github.com/acme/*'], exclude: [] },
+  targetSchemes: [
+    {
+      name: 'github-repo',
+      valuePattern: 'github\\.com/[^/]+/[^/]+',
+      description: 'host/owner/repo',
+      example: 'github-repo:github.com/acme/repo-1',
+    },
+  ],
+  fresh: false,
+};
+
+// ── Target schemes: one plugin declaring three, actions accepting one each ──────────
+
+const channelScheme: EffectorTargetScheme = {
+  name: 'slack-channel',
+  valuePattern: '^(#[a-z0-9._-]{1,80}|C[A-Z0-9]{8,})$',
+  description: 'A Slack channel, by #name or by channel ID',
+  example: 'slack-channel:#platform-alerts',
+};
+const handleScheme: EffectorTargetScheme = {
+  name: 'slack-handle',
+  valuePattern: '^[a-z0-9._-]{1,80}$',
+  description: 'A Slack username',
+  example: 'slack-handle:alice',
+};
+const userScheme: EffectorTargetScheme = {
+  name: 'slack-user',
+  valuePattern: '^[UW][A-Z0-9]{8,}$',
+  description: 'A Slack member ID',
+  example: 'slack-user:U0123ABCDE',
+};
+
+/** Accepts slack-channel only. */
+export const notifyChannel: EffectorAction = {
+  ...slackAction,
+  name: 'notify-channel',
+  description: 'Short alert to a ccf channel',
+  targets: { include: ['slack-channel:#ccf-*'], exclude: [] },
+  targetSchemes: [channelScheme, userScheme, handleScheme],
+  acceptedSchemes: [channelScheme],
+};
+
+/** Accepts slack-handle only. */
+export const notifyOwner: EffectorAction = {
+  ...slackAction,
+  name: 'notify-owner',
+  description: 'DM the owner',
+  targets: { include: ['slack-handle:*'], exclude: [] },
+  targetSchemes: [channelScheme, userScheme, handleScheme],
+  acceptedSchemes: [handleScheme],
 };
