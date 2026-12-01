@@ -1,0 +1,3 @@
+lisa-design:
+- Client-side target checks mirror the API (pkg/effector/targets): scheme:value syntax, a scheme the action accepts (accepted-schemes, falling back to every declared scheme for older APIs), the scheme's value-pattern (RE2 run as JS RegExp; a pattern JS can't compile is left to the API), and include/exclude globs with the API's glob semantics. The API checks again on save.
+- validateActionDraft keys its errors like the API's 422 field errors, so client and server errors share one display path.
