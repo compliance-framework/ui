@@ -1,2 +1,5 @@
 lisa-design:
 - The preview runs on demand (a button), not on every keystroke: it evaluates the rule against every subject of the source. Its 422 field errors replace the editor's, so they show next to the same fields as a save's.
+
+lisa-selfreview:
+- pass 1: no findings
