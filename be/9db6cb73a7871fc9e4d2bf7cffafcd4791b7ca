@@ -1,0 +1,7 @@
+lisa-design:
+- Effector routes speak kebab-case JSON (api LLD), so requests use decamelizeKeys on purpose (not a UI-API-002 slip); only plugin-defined objects (action params) are exempt via decamelizeKeysExcept(stopPaths).
+- Response key exemptions live in one module (composables/effectors/stopPaths.ts), one constant per route, so labels, subject documents, refs, links and params keep their keys.
+- Each call site gets its own useDataApi instance (useEffectorRequest): useAxios aborts an instance's previous request when a new one starts.
+- Types follow the PoC api (gusfcarvalho/api effectors-phase1); upstream api routes land later in compliance-framework/api's stack with the same shapes.
+- apiMock runs the real transformRequest and camelcaseKeys with the composable's stop paths, so specs check the wire shapes, not mocks of themselves.
+- The plan's PR 1 (types + all composables, ~1850 counted lines) is split: types/client core here, rule composables and effect/agent composables in the next two PRs.
