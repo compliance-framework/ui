@@ -1,0 +1,2 @@
+lisa-selfreview:
+- pass 1 (nit, fixed before commit): listRules mapped enabled through a no-op ternary
