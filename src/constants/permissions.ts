@@ -49,6 +49,8 @@ export const RESOURCES = {
   ADMIN: 'admin',
   USER: 'user',
   AGENT: 'agent',
+  // Effector rules (effectors phase 1): rules, their actions and effects.
+  RULE: 'rule',
   NOTIFICATION: 'notification',
   RISK_TEMPLATE: 'risk-template',
   SUBJECT_TEMPLATE: 'subject-template',
@@ -141,6 +143,7 @@ const RESOURCE_LABELS: Partial<Record<string, string>> = {
   [RESOURCES.CONTROL_RELATIONSHIP]: 'control relationships',
   [RESOURCES.CONTROL_LINK]: 'control links',
   [RESOURCES.AGENT]: 'agents',
+  [RESOURCES.RULE]: 'rules',
   [RESOURCES.USER]: 'users',
   [RESOURCES.NOTIFICATION]: 'notifications',
   [RESOURCES.RISK_TEMPLATE]: 'risk templates',
