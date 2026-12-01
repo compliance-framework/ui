@@ -3,3 +3,6 @@ lisa-design:
 - Switching action keeps the identity only if the new action accepts its scheme; picking another scheme starts the value over.
 - Until the params form lands (next PRs), switching to another action drops the rule's params (they belong to the old action's schema); the params form PR replaces this with pruning to what the new action takes.
 - An action no longer registered stays selectable as "(not registered)" so a degraded rule action can still be edited.
+
+lisa-selfreview:
+- pass 1: no findings
