@@ -6,12 +6,13 @@ import {
   patternMatches,
   splitIdentity,
   draftFromAction,
+  emptyActionDraft,
   emptyRuleForm,
   isDuration,
   ruleInputFrom,
 } from '../drafts';
 import { validateActionDraft } from '../validate';
-import { slackAction } from './fixtures';
+import { notifyChannel, slackAction } from './fixtures';
 import type { RuleAction } from '@/types/effectors';
 
 describe('drafts', () => {
@@ -151,5 +152,22 @@ describe('drafts', () => {
       slackAction,
     );
     expect(Object.keys(errors).sort()).toEqual(['delay', 'max-repeats']);
+  });
+
+  it('checks params against the registered action only', () => {
+    const draft = {
+      ...emptyActionDraft(),
+      agent: 'agent-notify',
+      action: 'notify-channel',
+      identity: 'slack-channel:#ccf-alerts',
+      params: { layout: 'detailed', on: { activated: { style: 'loud' } } },
+    };
+    expect(validateActionDraft(draft, notifyChannel)).toEqual({
+      'params.layout': 'Locked by the operator.',
+      'params.on.activated.style':
+        'Must be one of neutral, good, bad, warning.',
+    });
+    // Not registered: the API checks the params on save.
+    expect(validateActionDraft(draft)).toEqual({});
   });
 });
