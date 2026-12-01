@@ -1,2 +1,5 @@
 lisa-design:
 - RulesView and RuleList are not routed yet (routes and navigation PR); their RouterLinks point at routes that land there, before anything can render them.
+
+lisa-selfreview:
+- pass 1 (fixed before commit): disabling reloaded the list twice (accept + onHide; the second listRules aborts the first and the shared useAxios promise can reject both) -> one reload per outcome, tested.
