@@ -1,0 +1,4 @@
+lisa-design:
+- Effect subjects show every label, including `_`-prefixed system labels (LabelList hides them, so it isn't used here), and link to the evidence history page.
+- History and deliveries are secondary: a failure shows in their own section, the effect itself still renders.
+- Redeliver needs rule:update (the api guard) and reloads the effect after queuing.
