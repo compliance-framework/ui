@@ -2,3 +2,6 @@ lisa-design:
 - A field's value is undefined while the rule doesn't set it: the field shows the effective default as placeholder or state, and only an edit emits set; emptying text or picking "Default" emits reset (the key is removed, so the operator's later default changes still apply).
 - A locked field shows the operator's value read-only; if the rule still sets it (locked after saving), the only action offered is "Remove the rule's value", since the API rejects the action until it's gone.
 - The field family is split from the form (EffectorParamsForm, next PR) with its own spec, so neither PR needs a size exception.
+
+lisa-selfreview:
+- pass 1: no findings (new EffectorParamField.spec covers each kind, defaults vs set values, locked and degraded values)
