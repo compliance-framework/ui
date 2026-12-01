@@ -3,3 +3,6 @@ lisa-design:
 - Switching action prunes params to what the new action can take (pruneParams), replacing the earlier "drop them all".
 - validateActionDraft checks params only against a registered action; an unregistered one is left to the API.
 - The rule kind (state, in phase 1) flows editor -> dialog -> form so only the transitions the rule can have are shown.
+
+lisa-selfreview:
+- pass 1: no findings
