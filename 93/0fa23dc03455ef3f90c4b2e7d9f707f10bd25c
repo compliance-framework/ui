@@ -1,0 +1,2 @@
+lisa-addressed:
+PR #421 thread PRRT_kwDONe0Wms6-3w-k (listRules first page only): fixed in 930fa23d with useEffectorRequest.runAllPages (page/limit=100 until totalPages) + two-page spec.
