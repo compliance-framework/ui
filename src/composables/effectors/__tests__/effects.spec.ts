@@ -187,13 +187,25 @@ describe('useAgentEffector', () => {
     });
   });
 
-  it('reads several 409 shapes', () => {
+  it('reads the rules only from errors.rules of the 409', () => {
+    expect(
+      rulesFromConflict({
+        errors: {
+          body: '2 rule(s) use this agent',
+          rules: [{ id: 'a', name: 'A' }, { id: 'b' }, null],
+        },
+      }),
+    ).toEqual([
+      { id: 'a', name: 'A' },
+      { id: 'b', name: 'b' },
+    ]);
+    // Other shapes are not the api's and list no rules.
+    expect(rulesFromConflict({ rules: [{ id: 'a', name: 'A' }] })).toEqual([]);
     expect(
       rulesFromConflict({ data: { rules: [{ id: 'a', name: 'A' }] } }),
-    ).toEqual([{ id: 'a', name: 'A' }]);
-    expect(
-      rulesFromConflict({ errors: { rules: [{ 'rule-id': 'b' }] } }),
-    ).toEqual([{ id: 'b', name: 'b' }]);
+    ).toEqual([]);
+    expect(rulesFromConflict({ data: [{ id: 'a', name: 'A' }] })).toEqual([]);
+    expect(rulesFromConflict({ errors: { body: 'conflict' } })).toEqual([]);
     expect(rulesFromConflict(undefined)).toEqual([]);
   });
 });

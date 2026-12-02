@@ -84,23 +84,18 @@ export function useAgentEffector() {
 }
 
 /**
- * The rules listed in a 409 body. Error bodies are not camelCased; the shape isn't pinned
- * yet, so accept `{rules}`, `{data: {rules}}`, `{data: [...]}` and `{errors: {rules}}`.
+ * The rules listed in the 409 body: `api.Error` with the rules next to the message,
+ * `{"errors": {"body": "<message>", "rules": [{"id", "name"}]}}` (error bodies are not
+ * camelCased). Any other body lists no rules.
  */
 export function rulesFromConflict(body: unknown): RuleRef[] {
-  const b = (body ?? {}) as Record<string, unknown>;
-  const data = b.data as Record<string, unknown> | unknown[] | undefined;
-  const errors = b.errors as Record<string, unknown> | undefined;
-  const list =
-    (Array.isArray(b.rules) && b.rules) ||
-    (Array.isArray(data) && data) ||
-    (data && !Array.isArray(data) && Array.isArray(data.rules) && data.rules) ||
-    (errors && Array.isArray(errors.rules) && errors.rules) ||
-    [];
-  return (list as Record<string, unknown>[])
-    .filter((r) => r && typeof r === 'object')
+  const errors = (body as { errors?: { rules?: unknown } } | null | undefined)
+    ?.errors;
+  if (!errors || !Array.isArray(errors.rules)) return [];
+  return (errors.rules as unknown[])
+    .filter((r): r is Record<string, unknown> => !!r && typeof r === 'object')
     .map((r) => {
-      const id = String(r.id ?? r['rule-id'] ?? '');
-      return { id, name: String(r.name ?? r['rule-name'] ?? id) };
+      const id = String(r.id ?? '');
+      return { id, name: typeof r.name === 'string' && r.name ? r.name : id };
     });
 }
