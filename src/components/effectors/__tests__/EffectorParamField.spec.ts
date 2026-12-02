@@ -98,7 +98,8 @@ describe('EffectorParamField', () => {
       { type: 'string', maxLength: 10 },
       { error: 'At most 10 characters.' },
     );
-    expect(input(w).attributes('maxlength')).toBe('10');
+    // No HTML maxlength: it counts UTF-16 units, the API counts characters.
+    expect(input(w).attributes('maxlength')).toBeUndefined();
     await input(w).setValue('footer');
     expect(w.emitted('set')).toEqual([['footer']]);
     expect(
