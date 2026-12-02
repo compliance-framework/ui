@@ -50,6 +50,11 @@ describe('EffectTable', () => {
       global: { stubs },
     });
     expect(wrapper.find('[data-test="effects-empty"]').exists()).toBe(true);
+    const options = wrapper
+      .findAll('[data-test="effect-state-filter"] option')
+      .map((o) => o.attributes('value'));
+    // `disabled` is a transition, not a state: the API would never match it.
+    expect(options).toEqual(['', 'pending', 'active', 'finished', 'inactive']);
     await wrapper.find('[data-test="effect-state-filter"]').setValue('pending');
     expect(wrapper.emitted('update:state')?.[0]).toEqual(['pending']);
   });

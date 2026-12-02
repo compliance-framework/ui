@@ -125,7 +125,8 @@ const props = withDefaults(
 
 const emit = defineEmits<{ 'update:state': [state: string] }>();
 
-const STATES = ['pending', 'active', 'finished', 'inactive', 'disabled'];
+// Effect states; `disabled` is a transition (a disabled rule's effects become inactive).
+const STATES = ['pending', 'active', 'finished', 'inactive'];
 const filterId = `effect-state-${useId()}`;
 
 function actionLabel(e: Effect): string {
