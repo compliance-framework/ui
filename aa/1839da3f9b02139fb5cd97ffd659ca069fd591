@@ -1,0 +1,2 @@
+lisa-addressed:
+PR #420 thread PRRT_kwDONe0Wms6-3ws1 (EffectDocument.action lacks max-repeats/params): fixed in aa1839da. The effect document is now kept verbatim (PREVIEW_STOP_PATHS data.actions.targets.effect, EFFECT_STOP_PATHS data.document) and EffectDocument is typed with wire keys incl. 'max-repeats'? and params. Also EffectState drops 'disabled' (#426 thread).
