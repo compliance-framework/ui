@@ -1,0 +1,2 @@
+lisa-addressed:
+PR #432 thread PRRT_kwDONe0Wms6-3x2x: checkParamValue counts [...value].length + emoji spec in 7e15d46e; companion: #433 drops the HTML maxlength attribute (counts UTF-16 units).
