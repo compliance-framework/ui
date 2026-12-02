@@ -85,7 +85,29 @@ describe('useRules', () => {
     });
     respondWith(() => ({ body: { data: [] } }));
     await listRules({ enabled: true });
-    expect(sent[2].params).toEqual({ enabled: true });
+    expect(sent[2].params).toEqual({ enabled: true, page: 1, limit: 100 });
+  });
+
+  it('lists every page of rules', async () => {
+    respondWith((req) => {
+      const page = Number(req.params?.page);
+      return {
+        body: {
+          data: [{ id: `r${page}a` }, { id: `r${page}b` }],
+          total: 4,
+          page,
+          limit: 100,
+          totalPages: 2,
+        },
+      };
+    });
+    const { listRules } = useRules();
+    const list = await listRules({ source: 'evidence' });
+    expect(list.map((r) => r.id)).toEqual(['r1a', 'r1b', 'r2a', 'r2b']);
+    expect(sent.map((r) => r.params)).toEqual([
+      { source: 'evidence', page: 1, limit: 100 },
+      { source: 'evidence', page: 2, limit: 100 },
+    ]);
   });
 });
 
@@ -220,7 +242,7 @@ describe('useRuleActions', () => {
 });
 
 describe('useRulePreview', () => {
-  it('keeps subject documents, labels and refs verbatim', async () => {
+  it('keeps subject documents and the effect document verbatim', async () => {
     respondWith(() => ({
       body: {
         data: {
@@ -269,7 +291,7 @@ describe('useRulePreview', () => {
     expect(p.subjects[0].document).toEqual(subjectDocument);
     expect(p.actions[0].effectorStatus).toBe('ready');
     const effect = p.actions[0].targets[0].effect!;
-    expect(effect.repeatCount).toBe(0);
+    expect(effect['repeat-count']).toBe(0);
     expect(effect.trigger.subjects[0].document).toEqual(subjectDocument);
     expect(effect.applied?.refs).toEqual({ message_ts: '1' });
   });

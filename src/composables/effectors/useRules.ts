@@ -21,12 +21,11 @@ export function useRules() {
   const deleteReq = useEffectorRequest<void>('DELETE');
   const enabledReq = useEffectorRequest<Rule>('PUT', RULE_STOP_PATHS);
 
+  /** Every rule matching the filter (the route is paginated: all pages are read). */
   async function listRules(filter: RuleListFilter = {}): Promise<Rule[]> {
-    return (
-      (await listReq.run('/api/rules', {
-        params: { source: filter.source, enabled: filter.enabled },
-      })) ?? []
-    );
+    return listReq.runAllPages('/api/rules', {
+      params: { source: filter.source, enabled: filter.enabled },
+    });
   }
 
   async function getRule(id: string): Promise<Rule | undefined> {

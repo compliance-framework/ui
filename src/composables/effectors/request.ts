@@ -21,6 +21,15 @@ export interface EffectorRequestOptions {
   params?: Record<string, string | number | boolean | undefined>;
 }
 
+/** The API's largest page (service.PaginationConfig): list routes default to 50. */
+export const MAX_PAGE_SIZE = 100;
+
+/** A paginated list response (service.ListResponse), after the interceptor camelCases it. */
+interface ListEnvelope {
+  data?: unknown;
+  totalPages?: number;
+}
+
 export function useEffectorRequest<T>(
   method: Method,
   stopPaths?: readonly string[],
@@ -38,10 +47,10 @@ export function useEffectorRequest<T>(
     { immediate: false },
   );
 
-  async function run(
+  async function send(
     url: string,
-    options: EffectorRequestOptions = {},
-  ): Promise<T | undefined> {
+    options: EffectorRequestOptions,
+  ): Promise<unknown> {
     const params = options.params
       ? Object.fromEntries(
           Object.entries(options.params).filter(
@@ -55,8 +64,37 @@ export function useEffectorRequest<T>(
         : {}),
       ...(params ? { params } : {}),
     });
-    return (result?.data?.value as DataResponse<T> | undefined)?.data;
+    return result?.data?.value;
   }
 
-  return { run, isLoading: api.isLoading, error: api.error };
+  async function run(
+    url: string,
+    options: EffectorRequestOptions = {},
+  ): Promise<T | undefined> {
+    return ((await send(url, options)) as DataResponse<T> | undefined)?.data;
+  }
+
+  /**
+   * Every item of a paginated list route (T is the item array): requests the pages in
+   * order at the largest page size until `totalPages`, so callers never see a first page
+   * as the whole list.
+   */
+  async function runAllPages(
+    url: string,
+    options: EffectorRequestOptions = {},
+  ): Promise<T> {
+    const items: unknown[] = [];
+    for (let page = 1; ; page++) {
+      const body = (await send(url, {
+        ...options,
+        params: { ...options.params, page, limit: MAX_PAGE_SIZE },
+      })) as ListEnvelope | undefined;
+      const data = Array.isArray(body?.data) ? body.data : [];
+      items.push(...data);
+      if (!data.length || page >= (body?.totalPages ?? 1)) break;
+    }
+    return items as T;
+  }
+
+  return { run, runAllPages, isLoading: api.isLoading, error: api.error };
 }
