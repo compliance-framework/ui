@@ -1,0 +1,2 @@
+lisa-addressed:
+Narrowed rulesFromConflict to the api's settled 409 shape {errors: {body, rules: [{id, name}]}} (api#625, RuleRef in internal/service/effector/admin.go); other shapes and rule-id/rule-name keys dropped; tests updated. Reviewer decision on the PR #422 open question.
