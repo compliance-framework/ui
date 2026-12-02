@@ -15,15 +15,14 @@ export function useEffects() {
   const deliveriesReq = useEffectorRequest<EffectDelivery[]>('GET');
   const redeliverReq = useEffectorRequest<Effect>('POST', EFFECT_STOP_PATHS);
 
+  /** Every effect of the rule, in a state if given (all pages of the paginated route). */
   async function listRuleEffects(
     ruleId: string,
     state?: string,
   ): Promise<Effect[]> {
-    return (
-      (await listReq.run(`/api/rules/${ruleId}/effects`, {
-        params: { state },
-      })) ?? []
-    );
+    return listReq.runAllPages(`/api/rules/${ruleId}/effects`, {
+      params: { state },
+    });
   }
 
   async function getEffect(id: string): Promise<Effect | undefined> {

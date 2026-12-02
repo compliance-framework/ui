@@ -21,14 +21,17 @@ export function useAgentEffector() {
   const resyncReq = useEffectorRequest<unknown>('POST');
   const deleteReq = useEffectorRequest<void>('DELETE');
 
+  /**
+   * The agent's effector side, or `null` when the agent doesn't exist (the API's only 404
+   * here). An agent never set up as an effector is not a 404: it answers `status: not-set`.
+   */
   async function getAgentEffector(
     agentId: string,
-  ): Promise<AgentEffector | undefined> {
+  ): Promise<AgentEffector | null | undefined> {
     try {
       return await getReq.run(`/api/admin/agents/${agentId}/effector`);
     } catch (error) {
-      // An agent that was never set up as an effector may have no effector row yet.
-      if (statusOf(error) === 404) return undefined;
+      if (statusOf(error) === 404) return null;
       throw error;
     }
   }

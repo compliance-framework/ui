@@ -82,7 +82,7 @@ describe('effector action params keep their keys', () => {
 });
 
 describe('useEffects', () => {
-  it('keeps refs and document fields verbatim on an effect', async () => {
+  it('keeps refs and the delivered document verbatim on an effect', async () => {
     respondWith(() => ({
       body: {
         data: {
@@ -91,7 +91,9 @@ describe('useEffects', () => {
           applied: { status: 'applied', refs: { message_ts: '1' } },
           document: {
             type: 'effect.apply',
+            'agent-id': 'ag',
             effect: {
+              'repeat-count': 2,
               trigger: { subjects: [{ id: 's1', document: subjectDocument }] },
               applied: { refs: { thread_ts: '2' } },
               links: { ui_link: 'https://x' },
@@ -109,6 +111,8 @@ describe('useEffects', () => {
     );
     expect(effect?.document?.effect?.applied?.refs).toEqual({ thread_ts: '2' });
     expect(effect?.document?.effect?.links).toEqual({ ui_link: 'https://x' });
+    expect(effect?.document?.['agent-id']).toBe('ag');
+    expect(effect?.document?.effect?.['repeat-count']).toBe(2);
   });
 
   it('lists effects by state and redelivers', async () => {
@@ -117,13 +121,38 @@ describe('useEffects', () => {
     await listRuleEffects('r1', 'active');
     expect(sent[0]).toMatchObject({
       url: '/api/rules/r1/effects',
-      params: { state: 'active' },
+      params: { state: 'active', page: 1, limit: 100 },
     });
     await redeliverEffect('e1');
     expect(sent[1]).toMatchObject({
       method: 'POST',
       url: '/api/effects/e1/redeliver',
     });
+  });
+
+  it("lists every page of a rule's effects", async () => {
+    respondWith((req) => {
+      const page = Number(req.params?.page);
+      return {
+        body: {
+          data: [{ id: `e${page}`, 'repeat-count': page }],
+          total: 2,
+          page,
+          limit: 100,
+          totalPages: 2,
+        },
+      };
+    });
+    const { listRuleEffects } = useEffects();
+    const effects = await listRuleEffects('r1');
+    expect(effects.map((e) => [e.id, e.repeatCount])).toEqual([
+      ['e1', 1],
+      ['e2', 2],
+    ]);
+    expect(sent.map((r) => r.params)).toEqual([
+      { page: 1, limit: 100 },
+      { page: 2, limit: 100 },
+    ]);
   });
 });
 
@@ -174,6 +203,19 @@ describe('useAgentEffector', () => {
     });
     expect(await deleteAgent('ag', true)).toEqual({ deleted: true });
     expect(sent[1].params).toEqual({ confirm: 'delete-rules' });
+  });
+
+  it('reads a 404 as agent not found, other errors as errors', async () => {
+    const { getAgentEffector } = useAgentEffector();
+    respondWith(() => ({
+      status: 404,
+      body: { errors: { body: 'agent not found' } },
+    }));
+    expect(await getAgentEffector('gone')).toBeNull();
+    respondWith(() => ({ status: 500, body: { errors: { body: 'x' } } }));
+    await expect(getAgentEffector('ag')).rejects.toThrow();
+    respondWith(() => ({ body: { data: { status: 'not-set' } } }));
+    expect(await getAgentEffector('ag')).toEqual({ status: 'not-set' });
   });
 
   it('sets the base URL as base-url', async () => {
