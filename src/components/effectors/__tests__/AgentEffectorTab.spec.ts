@@ -147,14 +147,17 @@ describe('AgentEffectorTab', () => {
     );
   });
 
-  it('treats an agent without an effector side as not-set', async () => {
-    state.getAgentEffector.mockResolvedValue(undefined);
+  it('says the agent was not found instead of offering a base URL', async () => {
+    state.getAgentEffector.mockResolvedValue(null);
     const wrapper = mountTab();
     await flushPromises();
-    expect(wrapper.find('[data-test="effector-status"]').text()).toBe(
-      'not-set',
+    expect(
+      wrapper.find('[data-test="effector-agent-not-found"]').text(),
+    ).toContain('Agent not found');
+    expect(wrapper.find('[data-test="effector-status"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="effector-base-url-form"]').exists()).toBe(
+      false,
     );
-    expect(wrapper.find('[data-test="effector-resync"]').exists()).toBe(false);
   });
 
   it('checks the base URL is https and saves it', async () => {

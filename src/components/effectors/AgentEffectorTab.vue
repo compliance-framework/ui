@@ -6,6 +6,13 @@
     <p v-else-if="loadError" class="text-red-500" data-test="effector-error">
       {{ loadError }}
     </p>
+    <p
+      v-else-if="notFound"
+      class="text-red-500"
+      data-test="effector-agent-not-found"
+    >
+      Agent not found: it may have been deleted.
+    </p>
     <template v-else>
       <section class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -271,6 +278,7 @@ const { getAgentEffector, setBaseUrl, resync } = useAgentEffector();
 const effector = shallowRef<AgentEffector>();
 const loading = ref(true);
 const loadError = ref<string>();
+const notFound = ref(false);
 const baseUrl = ref('');
 const serverBaseUrlError = ref<string>();
 const saving = ref(false);
@@ -330,7 +338,9 @@ const usedBySummary = computed(() => {
 async function load() {
   loadError.value = undefined;
   try {
-    effector.value = await getAgentEffector(props.agentId);
+    const view = await getAgentEffector(props.agentId);
+    notFound.value = view === null;
+    effector.value = view ?? undefined;
     baseUrl.value = effector.value?.baseUrl ?? '';
   } catch (error) {
     loadError.value = errorMessage(error, 'Error loading the effector.');
