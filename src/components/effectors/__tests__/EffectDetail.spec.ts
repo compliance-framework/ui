@@ -31,10 +31,12 @@ const full: Effect = {
       transition: 'updated',
       state: 'active',
       rule: { id: 'r1', name: 'Payments alerts', kind: 'state' },
+      'repeat-count': 0,
       action: {
-        ruleActionId: 'a1',
-        effectorAction: 'notify-platform',
+        'rule-action-id': 'a1',
+        'effector-action': 'notify-platform',
         effect: 'notify',
+        params: { show_labels: true },
       },
       target: {
         identity: 'slack-channel:#platform',
@@ -47,6 +49,7 @@ const full: Effect = {
           {
             id: 's1',
             title: 'Branch protection',
+            'matched-since': '2026-01-01T00:00:00Z',
             document: { labels: { team_owner: 'payments', _agent: 'a1' } },
           },
         ],
@@ -114,6 +117,12 @@ describe('EffectDetail', () => {
     expect(deliveries).toContain('503');
     expect(deliveries).toContain('unavailable');
     expect(wrapper.find('[data-test="effect-redeliver"]').exists()).toBe(false);
+    // The effect document is shown as the effector receives it.
+    const document = wrapper.findAll('[data-test="json-block"]').at(-1)!.text();
+    expect(document).toContain('"rule-action-id": "a1"');
+    expect(document).toContain('"repeat-count": 0');
+    expect(document).toContain('"show_labels": true');
+    expect(document).not.toContain('ruleActionId');
   });
 
   it('emits redeliver when allowed', async () => {

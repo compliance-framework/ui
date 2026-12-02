@@ -290,7 +290,8 @@
 <script setup lang="ts">
 // One effect: its state and generations, what the effector reported (status, message,
 // links, refs), the subjects behind it, its history and deliveries over the last 24 hours.
-// Subject labels are shown in full, including `_`-prefixed system labels.
+// Subject labels are shown in full, including `_`-prefixed system labels. The effect
+// document is kept verbatim (EFFECT_STOP_PATHS), so it shows as the effector receives it.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import PageCard from '@/components/PageCard.vue';
@@ -301,7 +302,6 @@ import { formatAge, formatDateTime, shortId } from './format';
 import type {
   Effect,
   EffectDelivery,
-  EffectDocumentSubject,
   EffectHistoryEntry,
 } from '@/types/effectors';
 
@@ -334,20 +334,35 @@ const source = computed(
   () => documentEffect.value?.trigger.source ?? 'evidence',
 );
 
+/** A subject behind the effect, with its title, URL and document. */
+interface SubjectRow {
+  id: string;
+  title?: string;
+  url?: string;
+  document?: Record<string, unknown>;
+  matchedSince: string;
+  enteredAt?: string;
+}
+
 /** The effect's subjects, with title, URL and document from the effect document. */
-const subjects = computed<EffectDocumentSubject[]>(() => {
+const subjects = computed<SubjectRow[]>(() => {
   const docs = new Map(
     (documentEffect.value?.trigger.subjects ?? []).map((s) => [s.id, s]),
   );
-  return props.effect.subjects.map((s) => ({
-    ...docs.get(s.id),
-    id: s.id,
-    matchedSince: s.matchedSince,
-    enteredAt: s.enteredAt,
-  }));
+  return props.effect.subjects.map((s) => {
+    const doc = docs.get(s.id);
+    return {
+      id: s.id,
+      title: doc?.title,
+      url: doc?.url,
+      document: doc?.document,
+      matchedSince: s.matchedSince,
+      enteredAt: s.enteredAt,
+    };
+  });
 });
 
-function labelsOf(s: EffectDocumentSubject): [string, string][] {
+function labelsOf(s: SubjectRow): [string, string][] {
   const labels = s.document?.labels;
   if (!labels || typeof labels !== 'object') return [];
   return Object.entries(labels as Record<string, unknown>).map(([k, v]) => [
