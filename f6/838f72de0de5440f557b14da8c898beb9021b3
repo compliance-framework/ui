@@ -1,0 +1,5 @@
+lisa-design:
+- Cache-bust the generic `apk upgrade --no-cache` layer by bind-mounting a `FROM scratch` stage that ADDs the Alpine v3.24 APKINDEX files: the layer re-runs only when Alpine publishes new packages, and stays cached otherwise (rejected: a build-arg/date cache-buster, which reruns every build or needs CI changes in compliance-framework/workflows).
+- Bind mount, not COPY/ADD into production: keeps the ~5 MB index out of the final image.
+- The x86_64 index is only a cache key; arm64 builds use their own repo at `apk upgrade` time. The branch (v3.24) must track the nginx base's /etc/alpine-release (3.24.4 today).
+- The image-scan managed block (`# image-scan:os-patches begin/end`) is untouched: the image-scan bot owns it and it must stay right after the production FROM. Its own stale-cache problem belongs in compliance-framework/workflows.
