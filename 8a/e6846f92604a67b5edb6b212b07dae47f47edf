@@ -1,0 +1,2 @@
+lisa-addressed:
+PR #422 threads PRRT_kwDONe0Wms6-3xNz (listRuleEffects first page) and PRRT_kwDONe0Wms6-3xK7 (404 as no effector): fixed in 8ae6846f; getAgentEffector returns null for 404 = agent not found; AgentEffectorTab (#424) shows the explicit not-found state.
