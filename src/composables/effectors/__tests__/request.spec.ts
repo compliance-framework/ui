@@ -64,25 +64,19 @@ describe('useEffectorRequest', () => {
 describe('stop paths', () => {
   const document = { labels: { team_owner: 'payments' }, review_deadline: 'd' };
 
-  it('keep subject documents and refs verbatim in a preview', async () => {
+  it('keep subject documents and the effect document verbatim in a preview', async () => {
+    const effect = {
+      'repeat-count': 0,
+      action: { 'rule-action-id': 'a1', params: { show_labels: true } },
+      trigger: { subjects: [{ id: 's1', 'matched-since': 't', document }] },
+      applied: { refs: { message_ts: '1' } },
+    };
     respondWith(() => ({
       body: {
         data: {
           'duration-ms': 1,
           subjects: [{ id: 's1', document }],
-          actions: [
-            {
-              targets: [
-                {
-                  effect: {
-                    'repeat-count': 0,
-                    trigger: { subjects: [{ id: 's1', document }] },
-                    applied: { refs: { message_ts: '1' } },
-                  },
-                },
-              ],
-            },
-          ],
+          actions: [{ 'no-target': 0, targets: [{ effect }] }],
         },
       },
     }));
@@ -90,19 +84,26 @@ describe('stop paths', () => {
     const out = await run('/api/rules/preview', { data: {} });
     expect(out?.durationMs).toBe(1);
     expect(out?.subjects[0].document).toEqual(document);
-    const effect = out?.actions[0].targets[0].effect;
-    expect(effect?.repeatCount).toBe(0);
-    expect(effect?.trigger.subjects[0].document).toEqual(document);
-    expect(effect?.applied?.refs).toEqual({ message_ts: '1' });
+    expect(out?.actions[0].noTarget).toBe(0);
+    expect(out?.actions[0].targets[0].effect).toEqual(effect);
   });
 
-  it('keep refs and links verbatim on an effect', async () => {
+  it('keep refs and the delivered document verbatim on an effect', async () => {
+    const webhook = {
+      type: 'effect.apply',
+      'agent-id': 'ag',
+      effect: {
+        'repeat-count': 1,
+        action: { 'rule-action-id': 'a1', 'max-repeats': 3, params: {} },
+        links: { ui_link: 'https://x' },
+      },
+    };
     respondWith(() => ({
       body: {
         data: {
           'rule-action-id': 'a1',
           applied: { refs: { message_ts: '1' } },
-          document: { effect: { links: { ui_link: 'https://x' } } },
+          document: webhook,
         },
       },
     }));
@@ -110,7 +111,7 @@ describe('stop paths', () => {
     const out = await run('/api/effects/e1');
     expect(out?.ruleActionId).toBe('a1');
     expect(out?.applied?.refs).toEqual({ message_ts: '1' });
-    expect(out?.document?.effect?.links).toEqual({ ui_link: 'https://x' });
+    expect(out?.document).toEqual(webhook);
   });
 
   it('keep action params verbatim on a rule', async () => {

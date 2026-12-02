@@ -5,7 +5,7 @@
 //
 // User-defined keys (labels, subject documents, refs) are kept verbatim through
 // `camelcaseStopPaths` in the composables (src/composables/effectors), so they are typed as
-// plain records here.
+// plain records here. The effect document is kept verbatim too, so its type is kebab-case.
 
 export type RuleKind = 'state' | 'event';
 
@@ -164,7 +164,7 @@ export interface RulePreviewTarget {
   /** False when the effector action's schemes or target patterns reject the identity. */
   allowed: boolean;
   error?: string;
-  /** The effect document the effector would get when it activates. */
+  /** The effect document the effector would get when it activates, keys verbatim. */
   effect?: EffectDocument;
 }
 
@@ -202,9 +202,12 @@ export interface RulePreview {
 
 // ── Effects ───────────────────────────────────────────────────────────────────────────
 
-/** pending (inside for/delay), active, finished, inactive; `disabled` for disabled rules. */
+/**
+ * pending (inside for/delay), active, finished, inactive. `disabled` is a transition (a
+ * disabled rule's effects become inactive with transition `disabled`), not a state.
+ */
 export type EffectState =
-  'pending' | 'active' | 'finished' | 'inactive' | 'disabled' | (string & {});
+  'pending' | 'active' | 'finished' | 'inactive' | (string & {});
 
 /** What the effector last reported for an effect. */
 export type AppliedStatus =
@@ -257,18 +260,22 @@ export interface Effect {
   subjects: EffectSubject[];
   createdAt: string;
   updatedAt: string;
-  /** GET one effect only: the document as it would be delivered now. */
+  /** GET one effect only: the document as it would be delivered now, keys verbatim. */
   document?: EffectorWebhook;
 }
+
+// The effect document as the effector receives it (sdk/types/effector.go). The routes that
+// carry it (the preview's targets, GET one effect, redeliver) keep it out of the camelCase
+// interceptor (stopPaths.ts), so it is shown exactly as delivered: its keys are kebab-case.
 
 /** A subject as the effect document carries it (with its title and document). */
 export interface EffectDocumentSubject {
   id: string;
   title?: string;
-  matchedSince?: string;
-  enteredAt?: string;
+  'matched-since'?: string;
+  'entered-at'?: string;
   url?: string;
-  /** The subject document, keys verbatim. */
+  /** The subject document. */
   document?: Record<string, unknown>;
 }
 
@@ -277,10 +284,18 @@ export interface EffectDocument {
   generation: number;
   transition: string;
   state: string;
-  activeSince?: string;
-  repeatCount?: number;
+  'active-since'?: string;
+  'repeat-count'?: number;
   rule: { id: string; name: string; kind: RuleKind };
-  action: { ruleActionId: string; effectorAction: string; effect: string };
+  action: {
+    'rule-action-id': string;
+    'effector-action': string;
+    effect: string;
+    /** Set when the rule action caps repeats. */
+    'max-repeats'?: number;
+    /** The values the rule set (`{}` when none). */
+    params: RuleActionParams;
+  };
   target: { identity: string; scheme: string; value: string };
   trigger: {
     source: string;
@@ -288,7 +303,7 @@ export interface EffectDocument {
     changes?: { entered: string[]; left: string[] };
     event?: {
       type: string;
-      occurredAt: string;
+      'occurred-at': string;
       document?: Record<string, unknown>;
     } | null;
   };
@@ -296,17 +311,17 @@ export interface EffectDocument {
     kind: string;
     ref: string;
     expires?: string;
-    riskId?: string;
-    poamId?: string;
+    'risk-id'?: string;
+    'poam-id'?: string;
   }[];
+  /** Its keys are single words, the same in both casings. */
   applied?: EffectApplied;
-  /** Keys verbatim (e.g. `ui`). */
   links?: Record<string, string>;
 }
 
 export interface EffectorWebhook {
   type: string;
-  agentId?: string;
+  'agent-id'?: string;
   effect?: EffectDocument;
 }
 
