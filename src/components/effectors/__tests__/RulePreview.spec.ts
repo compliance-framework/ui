@@ -56,6 +56,14 @@ const body = {
             identity: 'slack-channel:#payments',
             subjects: ['s1'],
             allowed: true,
+            effect: {
+              'repeat-count': 0,
+              action: {
+                'rule-action-id': 'ra1',
+                'effector-action': 'notify',
+                params: { show_labels: true },
+              },
+            },
           },
           {
             identity: 'slack-channel:#random',
@@ -108,6 +116,12 @@ describe('RulePreview', () => {
     expect(wrapper.find('[data-test="json-block"]').text()).toContain(
       '"team_owner": "payments"',
     );
+    // The effect document is shown as the effector receives it.
+    const effect = targets[0].find('[data-test="json-block"]').text();
+    expect(effect).toContain('"rule-action-id": "ra1"');
+    expect(effect).toContain('"repeat-count": 0');
+    expect(effect).toContain('"show_labels": true');
+    expect(effect).not.toContain('ruleActionId');
     expect(wrapper.find('[data-test="preview-warnings"]').text()).toContain(
       'returned nothing',
     );
