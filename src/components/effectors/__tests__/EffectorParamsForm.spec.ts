@@ -101,10 +101,11 @@ describe('EffectorParamsForm', () => {
       '{{.Subject.Title}}',
     );
 
-    // plain string → a text field with maxLength.
-    expect(
-      field(w, 'footer').find('input[type="text"]').attributes(),
-    ).toMatchObject({ maxlength: '10' });
+    // plain string → a text field; its maxLength is checked in characters, not with
+    // an HTML maxlength (UTF-16 units).
+    const footer = field(w, 'footer').find('input[type="text"]');
+    expect(footer.exists()).toBe(true);
+    expect(footer.attributes('maxlength')).toBeUndefined();
   });
 
   it('shows the fields in x-ccf-order, then the others by name', async () => {
