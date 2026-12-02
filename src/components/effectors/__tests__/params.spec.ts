@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  checkParamValue,
   checkParams,
   countSet,
   defaultFor,
@@ -81,6 +82,19 @@ describe('params helpers', () => {
       on: { activated: { style: 'purple' }, repeated: { text: 'x' } },
     });
     expect(pruneParams(undefined, params)).toEqual({});
+  });
+
+  it('counts maxLength in characters, as the API does', () => {
+    const schema = { type: 'string', maxLength: 3 };
+    // Each emoji is one character but two UTF-16 units.
+    expect(checkParamValue(schema, '😀😀😀')).toBeUndefined();
+    expect(checkParamValue(schema, '😀😀😀😀')).toBe('At most 3 characters.');
+    expect(checkParamValue({ type: 'string' }, '😀'.repeat(4096))).toBe(
+      undefined,
+    );
+    expect(checkParamValue({ type: 'string' }, 'x'.repeat(4097))).toBe(
+      'At most 4096 characters.',
+    );
   });
 
   it('orders properties by x-ccf-order, then the others by name', () => {

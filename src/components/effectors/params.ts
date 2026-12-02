@@ -451,7 +451,9 @@ export function checkParamValue(
         return `Must be one of ${schema.enum.join(', ')}.`;
       }
       const max = schema.maxLength ?? DEFAULT_MAX_LENGTH;
-      if (value.length > max) return `At most ${max} characters.`;
+      // Characters (code points), as the API counts them (utf8.RuneCountInString), not
+      // UTF-16 units: an emoji is one character.
+      if ([...value].length > max) return `At most ${max} characters.`;
       return undefined;
     }
     case 'boolean':
