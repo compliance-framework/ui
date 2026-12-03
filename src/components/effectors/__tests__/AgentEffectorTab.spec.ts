@@ -160,31 +160,31 @@ describe('AgentEffectorTab', () => {
     );
   });
 
-  it('checks the base URL is https and saves it', async () => {
+  it('leaves checking the base URL to the API and saves it', async () => {
     state.getAgentEffector.mockResolvedValue(
       view({ status: 'not-set', baseUrl: undefined }),
     );
     state.setBaseUrl.mockResolvedValue(
-      view({ status: 'pending-verify', baseUrl: 'https://new.example' }),
+      view({ status: 'pending-verify', baseUrl: 'http://new.example' }),
     );
     const wrapper = mountTab();
     await flushPromises();
     const input = wrapper.find('[data-test="effector-base-url"]');
     const save = wrapper.find('[data-test="effector-base-url-save"]');
+    expect(save.attributes('disabled'), 'empty').toBeDefined();
+    await input.setValue('   ');
+    expect(save.attributes('disabled'), 'blank').toBeDefined();
+    // No client-side https check: an API that allows insecure webhooks accepts http.
     await input.setValue('http://new.example');
-    expect(
-      wrapper.find('[data-test="effector-base-url-error"]').text(),
-    ).toContain('https');
-    expect(save.attributes('disabled')).toBeDefined();
-    await input.setValue('https://new.example');
     expect(wrapper.find('[data-test="effector-base-url-error"]').exists()).toBe(
       false,
     );
+    expect(save.attributes('disabled')).toBeUndefined();
     await wrapper
       .find('[data-test="effector-base-url-form"]')
       .trigger('submit');
     await flushPromises();
-    expect(state.setBaseUrl).toHaveBeenCalledWith('ag', 'https://new.example');
+    expect(state.setBaseUrl).toHaveBeenCalledWith('ag', 'http://new.example');
     expect(wrapper.find('[data-test="effector-status"]').text()).toBe(
       'pending-verify',
     );

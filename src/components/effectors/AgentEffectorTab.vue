@@ -86,11 +86,11 @@
               data-test="effector-base-url"
             />
             <p
-              v-if="baseUrlError"
+              v-if="serverBaseUrlError"
               class="text-sm text-red-500 mt-1"
               data-test="effector-base-url-error"
             >
-              {{ baseUrlError }}
+              {{ serverBaseUrlError }}
             </p>
             <p v-else class="text-xs text-gray-500 dark:text-slate-400 mt-1">
               The API delivers to {base URL}/v1/webhook. Changing it resets the
@@ -100,7 +100,7 @@
           <PrimaryButton
             type="submit"
             class="mt-6"
-            :disabled="saving || !baseUrlChanged || !!clientBaseUrlError"
+            :disabled="saving || !baseUrlChanged || baseUrlEmpty"
             data-test="effector-base-url-save"
           >
             {{ saving ? 'Saving...' : 'Save' }}
@@ -292,28 +292,9 @@ const baseUrlChanged = computed(
   () => baseUrl.value.trim() !== (effector.value?.baseUrl ?? ''),
 );
 
-const clientBaseUrlError = computed(() => {
-  const v = baseUrl.value.trim();
-  if (!v) return 'Enter the agent’s base URL.';
-  let url: URL;
-  try {
-    url = new URL(v);
-  } catch {
-    return 'Enter a full URL, such as https://agent.example.com.';
-  }
-  if (url.protocol !== 'https:') return 'The base URL must use https.';
-  if (url.search || url.hash)
-    return 'The base URL can’t have a query or fragment.';
-  return undefined;
-});
-
-const baseUrlError = computed(
-  () =>
-    serverBaseUrlError.value ??
-    (baseUrlChanged.value && baseUrl.value
-      ? clientBaseUrlError.value
-      : undefined),
-);
+// The API validates the base URL (https, unless it allows insecure webhooks; no query
+// or fragment) and its 422 is shown next to the field. The UI only needs a value.
+const baseUrlEmpty = computed(() => !baseUrl.value.trim());
 
 // The API's error is about the value it was given: editing the field clears it.
 watch(baseUrl, () => {
@@ -353,7 +334,7 @@ onMounted(async () => {
 });
 
 async function saveBaseUrl() {
-  if (clientBaseUrlError.value) return;
+  if (baseUrlEmpty.value) return;
   saving.value = true;
   serverBaseUrlError.value = undefined;
   try {
