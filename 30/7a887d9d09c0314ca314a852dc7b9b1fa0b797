@@ -1,0 +1,4 @@
+lisa-design:
+- Link/unlink PUT sends {name, sspId, filter: scopeBase ?? filter, components}: smallest body the API (main and api#586) treats as unchanged except components. controls omitted = ignored; followSspScope omitted = kept; badge omitted = kept.
+- For a scope-following filter send scopeBase, not the effective filter: on API main the sent filter becomes the new base (effective would AND the scope twice); api#586 detects an echoed effective filter but scopeBase is correct on both.
+- Dropped decamelizeKeys from the PUT only (matches FilterEditModal and ControlStatementImplementation); POST left as is since its body has no multi-word keys.
