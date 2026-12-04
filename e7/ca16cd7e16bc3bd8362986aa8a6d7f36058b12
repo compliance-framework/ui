@@ -1,0 +1,2 @@
+lisa-addressed:
+Untick after a suggested slug restores null (the pre-suggestion value), not props.saved.slug: clearing a published slug then tick/untick no longer brings the saved slug back. Spec: 'keeps a cleared slug cleared when a suggestion is ticked and unticked'.
