@@ -1,7 +1,6 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FilterBadge } from '@/stores/filters';
-import { sameFilterBadge } from '@/utils/filter-badge';
 
 const perms = vi.hoisted(() => ({ publish: true, evidenceRead: true }));
 const get = vi.hoisted(() => vi.fn());
@@ -284,7 +283,28 @@ describe('FilterBadgeSettings', () => {
     await toggle.setValue(false);
 
     expect(lastModel(wrapper)).toEqual(unpublished);
-    expect(sameFilterBadge(lastModel(wrapper), unpublished)).toBe(true);
+    expect(
+      (wrapper.find('[data-testid="badge-slug"]').element as HTMLInputElement)
+        .value,
+    ).toBe('');
+  });
+
+  it('keeps a cleared slug cleared when a suggestion is ticked and unticked', async () => {
+    const wrapper = mountSettings(published);
+    await flushPromises();
+    const toggle = wrapper.find('[data-testid="badge-enabled"]');
+
+    await wrapper.find('[data-testid="badge-slug"]').setValue('');
+    await toggle.setValue(false);
+    await toggle.setValue(true);
+    expect(lastModel(wrapper).slug).toBe('payments-service');
+    await toggle.setValue(false);
+
+    expect(lastModel(wrapper)).toEqual({
+      ...published,
+      enabled: false,
+      slug: null,
+    });
   });
 
   it('keeps a slug the user typed when Publish is unticked', async () => {

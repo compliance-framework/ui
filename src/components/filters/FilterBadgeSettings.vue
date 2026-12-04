@@ -261,14 +261,15 @@ function setEnabled(enabled: boolean) {
     return;
   }
   // Unticking takes back an unedited suggestion: a slug the user never chose would
-  // otherwise be reserved on save.
+  // otherwise be reserved on save. A suggestion only ever replaces an empty slug,
+  // so the slug goes back to empty, not to the saved one the user may have cleared.
   if (
     !enabled &&
     suggestedSlug !== null &&
     badge.value.slug === suggestedSlug
   ) {
     suggestedSlug = null;
-    update({ enabled, slug: props.saved.slug });
+    update({ enabled, slug: null });
     return;
   }
   update({ enabled });
