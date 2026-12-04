@@ -1,0 +1,2 @@
+lisa-addressed:
+Review on PR #440 (user-approved): publicBadgePath helper (CORE-DUP-001); label maxlength removed (code points vs UTF-16); unpublishing note only when slug kept; releasing note has unpublished wording; Publish untick reverts an unedited suggested slug to saved.slug; delete confirm warns about a published badge.
