@@ -6,6 +6,7 @@ import {
   filterBadgeErrors,
   isFilterBadgeValid,
   normalizeFilterBadge,
+  publicBadgePath,
   publicBadgeUrl,
   sameFilterBadge,
   suggestBadgeSlug,
@@ -96,6 +97,14 @@ describe('suggestBadgeSlug', () => {
 
   it('gives no slug for a name without letters or digits', () => {
     expect(suggestBadgeSlug('—')).toBeNull();
+  });
+});
+
+describe('publicBadgePath', () => {
+  it('gives the anonymous badge path of a slug', () => {
+    expect(publicBadgePath('payments-service')).toBe(
+      '/api/public/badges/payments-service.svg',
+    );
   });
 });
 

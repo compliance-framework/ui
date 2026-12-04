@@ -78,7 +78,6 @@
           id="badge-label"
           :model-value="badge.label"
           :disabled="!canPublish"
-          :maxlength="BADGE_LABEL_MAX + 16"
           data-testid="badge-label"
           @update:model-value="update({ label: String($event) })"
         />
@@ -134,7 +133,7 @@
       publishing again restores the same URL.
     </Message>
     <Message
-      v-if="releasingSlug"
+      v-if="releasingSlug && saved.enabled"
       severity="warn"
       class="mt-4"
       data-testid="badge-releasing-slug"
@@ -143,6 +142,16 @@
       <code class="break-all">{{ savedUrl }}</code>
       stops working and does not redirect. Embeds that use it will break, and
       another filter can claim the slug.
+    </Message>
+    <Message
+      v-else-if="releasingSlug"
+      severity="info"
+      class="mt-4"
+      data-testid="badge-releasing-slug"
+    >
+      When you save, the reserved slug
+      <code class="break-all">{{ saved.slug }}</code>
+      is released, and another filter can claim it.
     </Message>
 
     <div
@@ -208,7 +217,6 @@ import { usePermissions } from '@/composables/usePermissions';
 import { RESOURCES, ACTIONS } from '@/constants/permissions';
 import { useConfigStore } from '@/stores/config';
 import {
-  BADGE_LABEL_MAX,
   BADGE_SLUG_MAX,
   badgeMarkdown,
   filterBadgeErrors,
@@ -242,10 +250,25 @@ function setSlug(value: string) {
   update({ slug: value === '' ? null : value });
 }
 
+// The slug the Publish toggle filled in, so unticking it can take the suggestion back.
+let suggestedSlug: string | null = null;
+
 function setEnabled(enabled: boolean) {
   // Publishing needs a slug: offer one from the filter's name.
   if (enabled && badge.value.slug === null) {
-    update({ enabled, slug: suggestBadgeSlug(props.filterName) });
+    suggestedSlug = suggestBadgeSlug(props.filterName);
+    update({ enabled, slug: suggestedSlug });
+    return;
+  }
+  // Unticking takes back an unedited suggestion: a slug the user never chose would
+  // otherwise be reserved on save.
+  if (
+    !enabled &&
+    suggestedSlug !== null &&
+    badge.value.slug === suggestedSlug
+  ) {
+    suggestedSlug = null;
+    update({ enabled, slug: props.saved.slug });
     return;
   }
   update({ enabled });
@@ -258,8 +281,12 @@ const dirty = computed(() => !sameFilterBadge(badge.value, props.saved));
 const publishing = computed(
   () => !props.saved.enabled && pending.value.enabled,
 );
+// Only when the slug is kept: otherwise the release note below applies.
 const unpublishing = computed(
-  () => props.saved.enabled && !pending.value.enabled,
+  () =>
+    props.saved.enabled &&
+    !pending.value.enabled &&
+    pending.value.slug === props.saved.slug,
 );
 // Renaming or clearing a slug releases the old one.
 const releasingSlug = computed(

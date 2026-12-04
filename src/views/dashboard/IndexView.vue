@@ -149,7 +149,7 @@
                 severity="success"
                 class="ml-2 align-middle"
                 v-tooltip.top="
-                  `Published at /api/public/badges/${dashboard.badge.slug}.svg`
+                  `Published at ${publicBadgePath(dashboard.badge.slug ?? '')}`
                 "
                 :data-testid="`badge-published-${dashboardKey(dashboard)}`"
               />
@@ -281,6 +281,7 @@ import Select from '@/volt/Select.vue';
 import { useDataApi } from '@/composables/axios';
 import { usePermissions } from '@/composables/usePermissions';
 import { RESOURCES, ACTIONS } from '@/constants/permissions';
+import { publicBadgePath } from '@/utils/filter-badge';
 
 const { can, permissionTooltip } = usePermissions();
 
@@ -424,9 +425,19 @@ function openEdit(dashboard: Dashboard) {
   showEditModal.value = true;
 }
 
+function deleteMessage(dashboard: Dashboard): string {
+  const message = `Are you sure you want to delete the ${dashboard.name} filter ?`;
+  const badge = dashboard.badge;
+  if (!badge?.enabled || !badge.slug) return message;
+  return (
+    `${message} Its public badge at ${publicBadgePath(badge.slug)} will stop ` +
+    'working, and its slug will be released.'
+  );
+}
+
 function deleteDashboard(dashboard: Dashboard) {
   confirm.require({
-    message: `Are you sure you want to delete the ${dashboard.name} filter ?`,
+    message: deleteMessage(dashboard),
     header: 'Delete Filter',
     rejectProps: {
       label: 'Cancel',

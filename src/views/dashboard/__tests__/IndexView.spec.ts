@@ -426,4 +426,45 @@ describe('Dashboard IndexView (Filters table)', () => {
     expect(mocks.confirmRequire).toHaveBeenCalledOnce();
     expect(mocks.confirmRequire.mock.calls[0][0].header).toBe('Delete Filter');
   });
+
+  it('warns that deleting a filter with a published badge breaks its URL', async () => {
+    dashboards.value = [
+      {
+        ...makeDashboard('Payments'),
+        badge: { enabled: true, label: 'compliance', slug: 'payments' },
+      },
+    ];
+    const wrapper = mountView();
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Delete')!
+      .trigger('click');
+
+    const message = mocks.confirmRequire.mock.calls[0][0].message;
+    expect(message).toContain('delete the Payments filter');
+    expect(message).toContain(
+      'Its public badge at /api/public/badges/payments.svg will stop working',
+    );
+    expect(message).toContain('its slug will be released');
+  });
+
+  it('does not mention a badge when deleting a filter whose badge is not published', async () => {
+    dashboards.value = [
+      {
+        ...makeDashboard('Reserved'),
+        badge: { enabled: false, label: 'compliance', slug: 'reserved' },
+      },
+    ];
+    const wrapper = mountView();
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Delete')!
+      .trigger('click');
+
+    expect(mocks.confirmRequire.mock.calls[0][0].message).toBe(
+      'Are you sure you want to delete the Reserved filter ?',
+    );
+  });
 });

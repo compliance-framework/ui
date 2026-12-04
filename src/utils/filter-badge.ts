@@ -94,6 +94,11 @@ export function suggestBadgeSlug(name: string): string | null {
   return slug === '' ? null : slug;
 }
 
+/** The path of a slug's anonymous badge, relative to the API's origin. */
+export function publicBadgePath(slug: string): string {
+  return `/api/public/badges/${slug}.svg`;
+}
+
 /**
  * The anonymous badge URL for a slug. An empty API URL means the API is served from the
  * UI's own origin (behind the same ingress or the dev proxy).
@@ -104,7 +109,7 @@ export function publicBadgeUrl(
   origin: string = window.location.origin,
 ): string {
   const base = (apiUrl || origin).replace(/\/+$/, '');
-  return `${base}/api/public/badges/${slug}.svg`;
+  return `${base}${publicBadgePath(slug)}`;
 }
 
 /** A Markdown image embed for a README. */

@@ -1,6 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FilterBadge } from '@/stores/filters';
+import { sameFilterBadge } from '@/utils/filter-badge';
 
 const perms = vi.hoisted(() => ({ publish: true, evidenceRead: true }));
 const get = vi.hoisted(() => vi.fn());
@@ -225,5 +226,78 @@ describe('FilterBadgeSettings', () => {
     const wrapper = mountSettings({ ...published, enabled: false });
     await flushPromises();
     expect(wrapper.find('[data-testid="badge-embed"]').exists()).toBe(false);
+  });
+
+  it('leaves the label length to the validator, not maxlength', () => {
+    // Browsers count UTF-16 units for maxlength; the API counts code points, so a
+    // valid label of 64 emoji would be cut off.
+    const wrapper = mountSettings(published);
+
+    expect(
+      wrapper.find('[data-testid="badge-label"]').attributes('maxlength'),
+    ).toBeUndefined();
+    expect(
+      wrapper.find('[data-testid="badge-slug"]').attributes('maxlength'),
+    ).toBe('63');
+  });
+
+  it('only notes that renaming an unpublished slug releases it', async () => {
+    const reserved: FilterBadge = { ...published, enabled: false };
+    const wrapper = mountSettings(reserved);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="badge-slug"]').setValue('payments-eu');
+
+    const note = wrapper.find('[data-testid="badge-releasing-slug"]').text();
+    expect(note).toContain('the reserved slug payments is released');
+    expect(note).toContain('another filter can claim it');
+    expect(note).not.toContain('stops working');
+    expect(note).not.toContain('Embeds');
+  });
+
+  it('gives only the release note when unpublishing and clearing the slug', async () => {
+    const wrapper = mountSettings(published);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="badge-enabled"]').setValue(false);
+    await wrapper.find('[data-testid="badge-slug"]').setValue('');
+
+    expect(lastModel(wrapper)).toEqual({
+      ...published,
+      enabled: false,
+      slug: null,
+    });
+    expect(wrapper.find('[data-testid="badge-unpublishing"]').exists()).toBe(
+      false,
+    );
+    expect(
+      wrapper.find('[data-testid="badge-releasing-slug"]').text(),
+    ).toContain('https://api.example.com/api/public/badges/payments.svg');
+  });
+
+  it('takes back the suggested slug when Publish is unticked', async () => {
+    const wrapper = mountSettings(unpublished);
+    const toggle = wrapper.find('[data-testid="badge-enabled"]');
+
+    await toggle.setValue(true);
+    expect(lastModel(wrapper).slug).toBe('payments-service');
+    await toggle.setValue(false);
+
+    expect(lastModel(wrapper)).toEqual(unpublished);
+    expect(sameFilterBadge(lastModel(wrapper), unpublished)).toBe(true);
+  });
+
+  it('keeps a slug the user typed when Publish is unticked', async () => {
+    const wrapper = mountSettings(unpublished);
+    const toggle = wrapper.find('[data-testid="badge-enabled"]');
+
+    await toggle.setValue(true);
+    await wrapper.find('[data-testid="badge-slug"]').setValue('payments-eu');
+    await toggle.setValue(false);
+
+    expect(lastModel(wrapper)).toEqual({
+      ...unpublished,
+      slug: 'payments-eu',
+    });
   });
 });
