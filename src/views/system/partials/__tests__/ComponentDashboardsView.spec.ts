@@ -155,11 +155,13 @@ describe('ComponentDashboardsView', () => {
       return state.update.mock.calls[0];
     }
 
+    // "Link Existing" lists every filter (GET /api/filters has no sspId param), so a
+    // filter bound to another SSP than the view's keeps that SSP, not the view's.
     it('keeps the SSP binding when linking an SSP-bound filter', async () => {
       const [url, { data }] = await link({
         id: 'f-1',
         name: 'Prod repos',
-        sspId: 'ssp-1',
+        sspId: 'ssp-other',
         filter: effective,
         controls: [],
         components: [{ uuid: 'comp-2' }],
@@ -168,7 +170,7 @@ describe('ComponentDashboardsView', () => {
       expect(url).toBe('/api/filters/f-1');
       expect(data).toEqual({
         name: 'Prod repos',
-        sspId: 'ssp-1',
+        sspId: 'ssp-other',
         filter: effective,
         components: ['comp-2', 'comp-1'],
       });
@@ -178,7 +180,7 @@ describe('ComponentDashboardsView', () => {
       const [url, { data }] = await unlink({
         id: 'f-1',
         name: 'Prod repos',
-        sspId: 'ssp-1',
+        sspId: 'ssp-other',
         filter: effective,
         controls: [],
         components: [{ uuid: 'comp-1' }, { uuid: 'comp-2' }],
@@ -187,7 +189,7 @@ describe('ComponentDashboardsView', () => {
       expect(url).toBe('/api/filters/f-1');
       expect(data).toEqual({
         name: 'Prod repos',
-        sspId: 'ssp-1',
+        sspId: 'ssp-other',
         filter: effective,
         components: ['comp-2'],
       });
@@ -199,7 +201,7 @@ describe('ComponentDashboardsView', () => {
       const [, { data }] = await link({
         id: 'f-2',
         name: 'Repo a',
-        sspId: 'ssp-1',
+        sspId: 'ssp-other',
         filter: effective,
         scopeBase: base,
         controls: [],
@@ -208,7 +210,7 @@ describe('ComponentDashboardsView', () => {
 
       expect(data).toEqual({
         name: 'Repo a',
-        sspId: 'ssp-1',
+        sspId: 'ssp-other',
         filter: base,
         components: ['comp-1'],
       });
