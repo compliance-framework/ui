@@ -122,13 +122,32 @@
       </MultiSelect>
     </div>
 
+    <Message
+      v-if="publishedSelectionLocked"
+      severity="info"
+      class="mb-4"
+      data-testid="published-selection-note"
+    >
+      This filter's badge is public. Only users allowed to publish filter badges
+      can change its result filter, scope or scope following.
+    </Message>
+
+    <FilterBadgeSettings
+      v-if="badge && savedBadge"
+      v-model="badge"
+      class="mb-4"
+      :filter-id="props.dashboard?.id"
+      :filter-name="name"
+      :saved="savedBadge"
+    />
+
     <div class="flex justify-end gap-2">
       <SecondaryButton v-if="showCancel" type="button" @click="emit('cancel')">
         Cancel
       </SecondaryButton>
       <PrimaryButton
         type="submit"
-        :disabled="!canSubmit || scopeCheck !== 'done'"
+        :disabled="!canSubmit || scopeCheck !== 'done' || !badgeValid"
         v-tooltip.top="{
           value: permissionTooltip(RESOURCES.FILTER, permissionAction),
           disabled: canSubmit,
@@ -143,13 +162,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { FilterParser, serializeFilter } from '@/parsers/labelfilter.ts';
-import type { Dashboard, DashboardCreate } from '@/stores/filters.ts';
+import type {
+  Dashboard,
+  DashboardCreate,
+  FilterBadge,
+} from '@/stores/filters.ts';
 import FormInput from '@/components/forms/FormInput.vue';
 import PrimaryButton from '@/volt/PrimaryButton.vue';
 import SecondaryButton from '@/volt/SecondaryButton.vue';
 import MultiSelect from '@/volt/MultiSelect.vue';
 import Select from '@/volt/Select.vue';
 import Message from '@/volt/Message.vue';
+import FilterBadgeSettings from '@/components/filters/FilterBadgeSettings.vue';
 import type {
   Catalog,
   SystemSecurityPlan,
@@ -161,6 +185,12 @@ import { sspHasScopeEntries } from '@/composables/useSspScope';
 import { usePermissions } from '@/composables/usePermissions';
 import { RESOURCES, ACTIONS } from '@/constants/permissions';
 import { useConfigStore } from '@/stores/config';
+import {
+  DEFAULT_FILTER_BADGE,
+  isFilterBadgeValid,
+  normalizeFilterBadge,
+  sameFilterBadge,
+} from '@/utils/filter-badge';
 
 const props = withDefaults(
   defineProps<{
@@ -200,6 +230,22 @@ const permissionAction = computed(() =>
   props.dashboard ? ACTIONS.UPDATE : ACTIONS.CREATE,
 );
 const canSubmit = computed(() => can(RESOURCES.FILTER, permissionAction.value));
+
+// The badge settings to compare against: the defaults when creating, the stored ones
+// when editing. An API without badges sends none, and then there are no settings.
+const savedBadge: FilterBadge | null = props.dashboard
+  ? (props.dashboard.badge ?? null)
+  : DEFAULT_FILTER_BADGE;
+const badge = ref<FilterBadge | null>(savedBadge ? { ...savedBadge } : null);
+const badgeValid = computed(
+  () => !badge.value || isFilterBadgeValid(badge.value),
+);
+// The API asks for filter:publish to change what a published badge selects.
+const publishedSelectionLocked = computed(
+  () =>
+    !!props.dashboard?.badge?.enabled &&
+    !can(RESOURCES.FILTER, ACTIONS.PUBLISH),
+);
 
 interface ControlOption {
   label: string;
@@ -441,8 +487,18 @@ function getComponentSelectList(component: SystemComponent): ComponentOption[] {
   ];
 }
 
+// A supplied badge replaces the stored settings, so it is sent whole. Unchanged settings
+// (the defaults, on create) are left out: they need no filter:publish, and leaving them
+// out keeps them.
+function badgePayload(): Pick<DashboardCreate, 'badge'> {
+  if (!badge.value || !savedBadge || sameFilterBadge(badge.value, savedBadge)) {
+    return { badge: undefined };
+  }
+  return { badge: normalizeFilterBadge(badge.value) };
+}
+
 function submit() {
-  if (scopeCheck.value !== 'done') return;
+  if (scopeCheck.value !== 'done' || !badgeValid.value) return;
   const controlIds = selectedControls.value.map((control) => control.value);
   const componentIds = selectedComponents.value.map(
     (component) => component.value,
@@ -460,6 +516,7 @@ function submit() {
       controls: controlIds,
       components: componentIds,
       ...(follow || followingBase ? { followSspScope: follow } : {}),
+      ...badgePayload(),
     });
   } catch (error) {
     console.error(error);
