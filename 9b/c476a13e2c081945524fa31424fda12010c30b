@@ -1,0 +1,2 @@
+lisa-addressed:
+Spec fixtures for SSP-bound link/unlink and scope-following link now use sspId 'ssp-other' (not the view's 'ssp-1'), so a variant sending the view's sspId fails 3 cases.
