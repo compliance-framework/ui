@@ -1,0 +1,5 @@
+lisa-selfreview:
+Pass 1 (rules core,vue-app):
+- CORE-TEST-001 (must-fix): FilterEditModal's new error handling (no own toast on 403; API detail on 400/409) had no test. Fixed before the first commit: added src/views/dashboard/partials/__tests__/FilterEditModal.spec.ts (verified it fails against the old modal).
+- CORE-SIZE-001 (blocker, not fixed): 1196 counted lines (554 source, 642 tests) > 1000. Splitting or a size-exception label is a maintainer decision; raised as an open question in the PR body.
+Pass 2: no further findings.
