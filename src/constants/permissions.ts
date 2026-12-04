@@ -64,6 +64,8 @@ export const ACTIONS = {
   DELETE: 'delete',
   PROMOTE: 'promote',
   EXPORT: 'export',
+  // filter:publish: change a filter's public badge, or the selection of a published one.
+  PUBLISH: 'publish',
   SUBSCRIBE: 'subscribe',
   INGEST: 'ingest',
   REGISTER: 'register',
@@ -156,6 +158,7 @@ const ACTION_VERBS: Partial<Record<string, string>> = {
   [ACTIONS.DELETE]: 'delete',
   [ACTIONS.PROMOTE]: 'promote',
   [ACTIONS.EXPORT]: 'publish',
+  [ACTIONS.PUBLISH]: 'publish',
   [ACTIONS.SUBSCRIBE]: 'subscribe to',
   [ACTIONS.REGISTER]: 'register',
   [ACTIONS.INGEST]: 'ingest',

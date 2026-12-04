@@ -23,6 +23,8 @@ import FilterForm from '@/views/dashboard/partials/FilterForm.vue';
 import type { Dashboard, DashboardCreate } from '@/stores/filters.ts';
 import { useDataApi } from '@/composables/axios';
 import { useToast } from 'primevue/usetoast';
+import { isAxiosError } from 'axios';
+import { formatError } from '@/utils/error-formatting';
 
 const visible = defineModel<boolean>('visible', { required: true });
 
@@ -64,11 +66,17 @@ async function submit(payload: DashboardCreate) {
     });
   } catch (error) {
     console.error(error);
+    // A 403 already raised the global "Permission denied" toast.
+    if (isAxiosError(error) && error.response?.status === 403) return;
+    // 400 and 409 carry the API's reason, such as a badge slug already in use.
+    const { detail } = formatError(error, {
+      defaultDetail: 'Failed to update filter',
+    });
     toast.add({
       severity: 'error',
-      summary: 'Error',
-      detail: 'Failed to update filter',
-      life: 3000,
+      summary: 'Failed to update filter',
+      detail,
+      life: 5000,
     });
   }
 }

@@ -152,6 +152,32 @@ describe('Dashboard IndexView (Filters table)', () => {
     expect(scopedRow.text()).toContain('Payments SSP');
   });
 
+  it('marks filters whose badge is published', () => {
+    dashboards.value = [
+      {
+        ...makeDashboard('Published'),
+        badge: { enabled: true, label: 'compliance', slug: 'published' },
+      },
+      {
+        ...makeDashboard('Reserved'),
+        badge: { enabled: false, label: 'compliance', slug: 'reserved' },
+      },
+      makeDashboard('Older API'),
+    ];
+
+    const wrapper = mountView();
+
+    expect(
+      wrapper.find('[data-testid="badge-published-Published"]').exists(),
+    ).toBe(true);
+    expect(
+      wrapper.find('[data-testid="badge-published-Reserved"]').exists(),
+    ).toBe(false);
+    expect(
+      wrapper.find('[data-testid="badge-published-Older API"]').exists(),
+    ).toBe(false);
+  });
+
   it('shows the empty-state message when there are no filters', () => {
     const wrapper = mountView();
     expect(wrapper.text()).toContain('No Filters Found');

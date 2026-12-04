@@ -143,6 +143,16 @@
             >
               {{ dashboard.name }}
               <FilterOriginBadges :filter="dashboard" class="ml-2" />
+              <Badge
+                v-if="dashboard.badge?.enabled"
+                value="Public badge"
+                severity="success"
+                class="ml-2 align-middle"
+                v-tooltip.top="
+                  `Published at /api/public/badges/${dashboard.badge.slug}.svg`
+                "
+                :data-testid="`badge-published-${dashboardKey(dashboard)}`"
+              />
             </td>
             <td class="px-6 py-4 text-sm text-gray-500 dark:text-slate-400">
               {{ scopeLabel(dashboard) }}
@@ -265,6 +275,7 @@ import { useToast } from 'primevue/usetoast';
 import PrimaryButton from '@/volt/PrimaryButton.vue';
 import SecondaryButton from '@/volt/SecondaryButton.vue';
 import Chip from '@/volt/Chip.vue';
+import Badge from '@/volt/Badge.vue';
 import Message from '@/volt/Message.vue';
 import Select from '@/volt/Select.vue';
 import { useDataApi } from '@/composables/axios';
