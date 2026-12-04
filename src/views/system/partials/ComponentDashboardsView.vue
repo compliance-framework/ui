@@ -85,10 +85,26 @@ const { execute: updateDashboard } = useDataApi<Dashboard>(
   null,
   {
     method: 'PUT',
-    transformRequest: [decamelizeKeys],
+    // /api/filters is a camelCase API: no decamelizeKeys, or sspId goes out as ssp-id.
   },
   { immediate: false },
 );
+
+// PUT /api/filters/{id} replaces the filter: an omitted sspId clears its SSP binding,
+// and the filter sent becomes the base of a filter that follows its SSP's scope. Send
+// the current binding and the filter's own expression (scopeBase when it follows) so
+// only the components change. followSspScope and badge are left out: omitted keeps them.
+function componentsUpdate(
+  dashboard: DashboardWithComponents,
+  components: string[],
+) {
+  return {
+    name: dashboard.name,
+    sspId: dashboard.sspId ?? null,
+    filter: dashboard.scopeBase ?? dashboard.filter,
+    components,
+  };
+}
 
 onMounted(() => {
   if (!sspId) {
@@ -196,11 +212,7 @@ async function linkExistingDashboard() {
 
   try {
     await updateDashboard(`/api/filters/${dashboard.id}`, {
-      data: {
-        name: dashboard.name,
-        filter: dashboard.filter,
-        components: newComponentIds,
-      },
+      data: componentsUpdate(dashboard, newComponentIds),
     });
     toast.add({
       severity: 'success',
@@ -238,11 +250,7 @@ async function unlinkDashboard(dashboard: DashboardWithComponents) {
 
   try {
     await updateDashboard(`/api/filters/${dashboard.id}`, {
-      data: {
-        name: dashboard.name,
-        filter: dashboard.filter,
-        components: newComponentIds,
-      },
+      data: componentsUpdate(dashboard, newComponentIds),
     });
     toast.add({
       severity: 'success',
