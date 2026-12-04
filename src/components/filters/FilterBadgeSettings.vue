@@ -14,35 +14,37 @@
           evidence or unknown. It never shows evidence, counts or the filter.
         </p>
       </div>
-      <div class="shrink-0 text-right" data-testid="badge-preview">
+      <div
+        class="shrink-0 text-right sm:max-w-[16rem]"
+        data-testid="badge-preview"
+      >
         <img
-          v-if="previewSrc"
-          :src="previewSrc"
+          v-if="preview"
+          :src="preview.src"
           alt="Badge preview"
           class="inline-block h-5"
           data-testid="badge-preview-image"
+          :data-source="preview.source"
         />
-        <span
-          v-else-if="previewState === 'loading'"
-          class="text-xs text-gray-500 dark:text-slate-400"
-        >
+        <span v-else class="text-xs text-gray-500 dark:text-slate-400">
           Loading preview…
         </span>
-        <span
-          v-else-if="previewState === 'failed'"
-          class="text-xs text-gray-500 dark:text-slate-400"
+        <p
+          v-if="preview"
+          class="mt-1 text-xs text-gray-500 dark:text-slate-400"
+          data-testid="badge-preview-caption"
+        >
+          {{ preview.caption }}
+        </p>
+        <p
+          v-if="previewState === 'failed'"
+          class="mt-1 text-xs text-gray-500 dark:text-slate-400"
           data-testid="badge-preview-error"
         >
-          Could not load the preview.
+          Could not load the current state.
           <button type="button" class="underline" @click="loadPreview">
             Retry
           </button>
-        </span>
-        <p
-          v-if="previewSrc"
-          class="mt-1 text-xs text-gray-500 dark:text-slate-400"
-        >
-          Saved settings, current state
         </p>
       </div>
     </div>
@@ -155,7 +157,7 @@
     </Message>
 
     <div
-      v-if="savedUrl && saved.enabled"
+      v-if="filterId && saved.enabled && saved.slug"
       class="mt-4"
       data-testid="badge-embed"
     >
@@ -165,70 +167,34 @@
           (the saved badge)
         </span>
       </p>
-      <div class="flex flex-col gap-2">
-        <div class="flex items-center gap-2">
-          <code
-            class="min-w-0 flex-1 truncate rounded bg-gray-100 px-2 py-1 text-xs dark:bg-slate-800"
-            data-testid="badge-public-url"
-            >{{ savedUrl }}</code
-          >
-          <SecondaryButton
-            type="button"
-            size="small"
-            data-testid="badge-copy-url"
-            @click="copy(savedUrl, 'URL')"
-          >
-            Copy URL
-          </SecondaryButton>
-        </div>
-        <div class="flex items-center gap-2">
-          <code
-            class="min-w-0 flex-1 truncate rounded bg-gray-100 px-2 py-1 text-xs dark:bg-slate-800"
-            data-testid="badge-markdown"
-            >{{ savedMarkdown }}</code
-          >
-          <SecondaryButton
-            type="button"
-            size="small"
-            data-testid="badge-copy-markdown"
-            @click="copy(savedMarkdown, 'Markdown')"
-          >
-            Copy Markdown
-          </SecondaryButton>
-        </div>
-      </div>
-      <p class="mt-2 text-xs text-gray-500 dark:text-slate-400">
-        Image proxies, such as GitHub's, may keep showing an old badge for a
-        while after a change.
-      </p>
+      <FilterBadgeEmbed :label="saved.label" :slug="saved.slug" />
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
-import { useToast } from 'primevue/usetoast';
+import { computed, ref, watch } from 'vue';
 import FormInput from '@/components/forms/FormInput.vue';
 import Message from '@/volt/Message.vue';
-import SecondaryButton from '@/volt/SecondaryButton.vue';
+import FilterBadgeEmbed from '@/components/filters/FilterBadgeEmbed.vue';
 import type { FilterBadge } from '@/stores/filters';
 import { useAuthenticatedInstance } from '@/composables/axios';
 import { usePermissions } from '@/composables/usePermissions';
+import { usePublicBadgeUrl } from '@/composables/usePublicBadgeUrl';
 import { RESOURCES, ACTIONS } from '@/constants/permissions';
-import { useConfigStore } from '@/stores/config';
 import {
   BADGE_SLUG_MAX,
-  badgeMarkdown,
   filterBadgeErrors,
   normalizeFilterBadge,
-  publicBadgeUrl,
   sameFilterBadge,
   suggestBadgeSlug,
 } from '@/utils/filter-badge';
+import { parseBadgeState, renderBadgeSvg, svgDataUri } from '@/utils/badge-svg';
 
 const props = defineProps<{
-  filterId: string;
-  /** The filter's name, to suggest a slug from. */
+  /** The saved filter. Without one (creating a filter) there is no state or embed. */
+  filterId?: string;
+  /** The filter's name as typed in the form, to suggest a slug from. */
   filterName: string;
   /** The badge settings as stored, to describe what saving changes. */
   saved: FilterBadge;
@@ -236,7 +202,6 @@ const props = defineProps<{
 
 const badge = defineModel<FilterBadge>({ required: true });
 
-const toast = useToast();
 const { can } = usePermissions();
 const canPublish = computed(() => can(RESOURCES.FILTER, ACTIONS.PUBLISH));
 // The preview needs filter:read (held, to be editing) and evidence:read.
@@ -294,52 +259,19 @@ const releasingSlug = computed(
   () => props.saved.slug !== null && pending.value.slug !== props.saved.slug,
 );
 
-const apiUrl = ref('');
-onMounted(async () => {
-  try {
-    apiUrl.value = (await useConfigStore().getConfig()).API_URL ?? '';
-  } catch (error) {
-    console.error('Error reading the UI configuration:', error);
-  }
-});
-const savedUrl = computed(() =>
-  props.saved.slug ? publicBadgeUrl(apiUrl.value, props.saved.slug) : '',
-);
-const savedMarkdown = computed(() =>
-  savedUrl.value ? badgeMarkdown(props.saved.label, savedUrl.value) : '',
-);
+const savedUrl = usePublicBadgeUrl(() => props.saved.slug);
 
-async function copy(text: string, what: string) {
-  try {
-    if (!navigator.clipboard) throw new Error('Clipboard API unavailable');
-    await navigator.clipboard.writeText(text);
-    toast.add({
-      severity: 'success',
-      summary: 'Copied',
-      detail: `Badge ${what} copied to the clipboard`,
-      life: 2000,
-    });
-  } catch (error) {
-    console.error(error);
-    toast.add({
-      severity: 'error',
-      summary: 'Copy failed',
-      detail: `Could not copy the badge ${what}`,
-      life: 3000,
-    });
-  }
-}
-
-// The authenticated preview renders the saved filter, published or not. Fetched as text:
-// it is raw SVG, not the JSON envelope the default interceptors expect, and shown as a
-// data URI in an <img>, where SVG cannot run scripts.
+// The authenticated preview renders the saved filter, published or not, and is the
+// source of truth for its state. Fetched as text: it is raw SVG, not the JSON envelope
+// the default interceptors expect, and shown as a data URI in an <img>, where SVG
+// cannot run scripts.
 const api = useAuthenticatedInstance();
-const previewSrc = ref('');
+const serverSvg = ref('');
 const previewState = ref<'idle' | 'loading' | 'failed'>('idle');
 async function loadPreview() {
   const filterId = props.filterId;
-  previewSrc.value = '';
-  if (!canPreview.value) {
+  serverSvg.value = '';
+  if (!filterId || !canPreview.value) {
     previewState.value = 'idle';
     return;
   }
@@ -350,7 +282,7 @@ async function loadPreview() {
       { responseType: 'text' },
     );
     if (props.filterId !== filterId) return;
-    previewSrc.value = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(response.data)}`;
+    serverSvg.value = response.data;
     previewState.value = 'idle';
   } catch (error) {
     if (props.filterId !== filterId) return;
@@ -362,4 +294,44 @@ async function loadPreview() {
   }
 }
 watch(() => props.filterId, loadPreview, { immediate: true });
+
+const serverState = computed(() =>
+  serverSvg.value ? parseBadgeState(serverSvg.value) : null,
+);
+
+// The server ignores query parameters and renders the saved label, so a label being
+// edited is rendered here instead, with the state the server reported.
+const preview = computed<{
+  src: string;
+  caption: string;
+  source: 'server' | 'client';
+} | null>(() => {
+  if (previewState.value === 'loading') return null;
+  const label = pending.value.label;
+  if (serverSvg.value && label === normalizeFilterBadge(props.saved).label) {
+    return {
+      src: svgDataUri(serverSvg.value),
+      caption: 'Current state',
+      source: 'server',
+    };
+  }
+  if (serverState.value) {
+    return {
+      src: svgDataUri(renderBadgeSvg(label, serverState.value)),
+      caption: 'Unsaved label, current state',
+      source: 'client',
+    };
+  }
+  let caption = 'The state shows once the filter is saved.';
+  if (props.filterId && !canPreview.value) {
+    caption = 'Showing the state needs permission to read evidence.';
+  } else if (props.filterId) {
+    caption = 'The state shows once it can be loaded.';
+  }
+  return {
+    src: svgDataUri(renderBadgeSvg(label, 'unknown')),
+    caption,
+    source: 'client',
+  };
+});
 </script>

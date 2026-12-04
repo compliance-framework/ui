@@ -133,12 +133,12 @@
     </Message>
 
     <FilterBadgeSettings
-      v-if="badge && props.dashboard?.id"
+      v-if="badge && savedBadge"
       v-model="badge"
       class="mb-4"
-      :filter-id="props.dashboard.id"
+      :filter-id="props.dashboard?.id"
       :filter-name="name"
-      :saved="props.dashboard.badge!"
+      :saved="savedBadge"
     />
 
     <div class="flex justify-end gap-2">
@@ -186,6 +186,7 @@ import { usePermissions } from '@/composables/usePermissions';
 import { RESOURCES, ACTIONS } from '@/constants/permissions';
 import { useConfigStore } from '@/stores/config';
 import {
+  DEFAULT_FILTER_BADGE,
   isFilterBadgeValid,
   normalizeFilterBadge,
   sameFilterBadge,
@@ -230,13 +231,12 @@ const permissionAction = computed(() =>
 );
 const canSubmit = computed(() => can(RESOURCES.FILTER, permissionAction.value));
 
-// Badge settings are edited on an existing filter, when the API knows about badges: the
-// preview needs a saved filter.
-const badge = ref<FilterBadge | null>(
-  props.dashboard?.id && props.dashboard.badge
-    ? { ...props.dashboard.badge }
-    : null,
-);
+// The badge settings to compare against: the defaults when creating, the stored ones
+// when editing. An API without badges sends none, and then there are no settings.
+const savedBadge: FilterBadge | null = props.dashboard
+  ? (props.dashboard.badge ?? null)
+  : DEFAULT_FILTER_BADGE;
+const badge = ref<FilterBadge | null>(savedBadge ? { ...savedBadge } : null);
 const badgeValid = computed(
   () => !badge.value || isFilterBadgeValid(badge.value),
 );
@@ -488,10 +488,10 @@ function getComponentSelectList(component: SystemComponent): ComponentOption[] {
 }
 
 // A supplied badge replaces the stored settings, so it is sent whole. Unchanged settings
-// are left out: an unchanged badge needs no filter:publish, and leaving it out keeps it.
+// (the defaults, on create) are left out: they need no filter:publish, and leaving them
+// out keeps them.
 function badgePayload(): Pick<DashboardCreate, 'badge'> {
-  const saved = props.dashboard?.badge;
-  if (!badge.value || !saved || sameFilterBadge(badge.value, saved)) {
+  if (!badge.value || !savedBadge || sameFilterBadge(badge.value, savedBadge)) {
     return { badge: undefined };
   }
   return { badge: normalizeFilterBadge(badge.value) };

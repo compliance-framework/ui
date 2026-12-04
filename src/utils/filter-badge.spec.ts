@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   badgeLabelError,
+  badgeNewlyPublished,
   badgeMarkdown,
   badgeSlugError,
   filterBadgeErrors,
@@ -122,5 +123,31 @@ describe('publicBadgeUrl and badgeMarkdown', () => {
     expect(badgeMarkdown('soc [2]', 'https://x/y.svg')).toBe(
       '![soc \\[2\\]](https://x/y.svg)',
     );
+  });
+});
+
+describe('badgeNewlyPublished', () => {
+  const live = { enabled: true, label: 'compliance', slug: 'payments' };
+
+  it('is true when a save publishes the badge', () => {
+    expect(badgeNewlyPublished({ ...live, enabled: false }, live)).toBe(true);
+    expect(badgeNewlyPublished(undefined, live)).toBe(true);
+  });
+
+  it('is true when the slug or label of a published badge changes', () => {
+    expect(badgeNewlyPublished(live, { ...live, slug: 'payments-eu' })).toBe(
+      true,
+    );
+    expect(badgeNewlyPublished(live, { ...live, label: 'soc 2' })).toBe(true);
+  });
+
+  it('is false when nothing about the published badge changes', () => {
+    expect(badgeNewlyPublished(live, { ...live })).toBe(false);
+  });
+
+  it('is false when the badge is not published after the save', () => {
+    expect(badgeNewlyPublished(live, { ...live, enabled: false })).toBe(false);
+    expect(badgeNewlyPublished(live, undefined)).toBe(false);
+    expect(badgeNewlyPublished(null, { ...live, slug: null })).toBe(false);
   });
 });

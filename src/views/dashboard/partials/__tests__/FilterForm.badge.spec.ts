@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, ref, type PropType } from 'vue';
 import type { Dashboard, FilterBadge } from '@/stores/filters';
 import { FilterParser } from '@/parsers/labelfilter';
+import { DEFAULT_FILTER_BADGE } from '@/utils/filter-badge';
 
 const perms = vi.hoisted(() => ({ publish: true }));
 
@@ -42,7 +43,8 @@ const BadgeSettingsStub = defineComponent({
   props: {
     modelValue: { type: Object as PropType<FilterBadge>, required: true },
     saved: { type: Object as PropType<FilterBadge>, required: true },
-    filterId: { type: String, required: true },
+    filterId: { type: String, default: undefined },
+    filterName: { type: String, required: true },
   },
   emits: ['update:modelValue'],
   template:
@@ -62,9 +64,9 @@ function makeDashboard(badge?: FilterBadge): Dashboard {
   };
 }
 
-function mountForm(dashboard: Dashboard) {
+function mountForm(dashboard: Dashboard | null) {
   return mount(FilterForm, {
-    props: { dashboard, submitLabel: 'Save' },
+    props: { dashboard, submitLabel: 'Save', initialFilter: 'team=payments' },
     global: {
       directives: { tooltip: { mounted: () => undefined } },
       stubs: {
@@ -157,5 +159,58 @@ describe('FilterForm badge settings', () => {
         .find('[data-testid="published-selection-note"]')
         .exists(),
     ).toBe(false);
+  });
+
+  describe('when creating a filter', () => {
+    it('shows the settings, starting from the defaults', () => {
+      const settings = mountForm(null).findComponent(BadgeSettingsStub);
+      expect(settings.exists()).toBe(true);
+      expect(settings.props('saved')).toEqual(DEFAULT_FILTER_BADGE);
+      expect(settings.props('modelValue')).toEqual(DEFAULT_FILTER_BADGE);
+      expect(settings.props('filterId')).toBeUndefined();
+    });
+
+    it('sends no badge by default, so it needs no publish permission', async () => {
+      perms.publish = false;
+      const payload = await submitted(mountForm(null));
+      expect(payload).toBeDefined();
+      expect(JSON.parse(JSON.stringify(payload))).not.toHaveProperty('badge');
+    });
+
+    it('sends the badge, normalized, when it is set', async () => {
+      const wrapper = mountForm(null);
+      next.value = { enabled: true, label: ' soc 2 ', slug: 'payments' };
+      await wrapper.find('[data-testid="set-badge"]').trigger('click');
+
+      expect((await submitted(wrapper))!.badge).toEqual({
+        enabled: true,
+        label: 'soc 2',
+        slug: 'payments',
+      });
+    });
+
+    it('will not create with invalid settings', async () => {
+      const wrapper = mountForm(null);
+      next.value = { enabled: true, label: 'compliance', slug: null };
+      await wrapper.find('[data-testid="set-badge"]').trigger('click');
+
+      expect(await submitted(wrapper)).toBeUndefined();
+    });
+
+    it('suggests the slug from the name being typed', async () => {
+      const wrapper = mountForm(null);
+      await wrapper.find('input').setValue('Billing Team');
+      expect(wrapper.findComponent(BadgeSettingsStub).props('filterName')).toBe(
+        'Billing Team',
+      );
+    });
+  });
+
+  it('suggests the slug from the edited name, not the stored one', async () => {
+    const wrapper = mountForm(makeDashboard(published));
+    await wrapper.find('input').setValue('Renamed');
+    expect(wrapper.findComponent(BadgeSettingsStub).props('filterName')).toBe(
+      'Renamed',
+    );
   });
 });

@@ -117,3 +117,20 @@ export function badgeMarkdown(label: string, url: string): string {
   const alt = label.replace(/[[\]\\]/g, '\\$&');
   return `![${alt}](${url})`;
 }
+
+/**
+ * Whether saving turned `after` into a published badge whose embed is new to the user:
+ * it was not published before, or its slug or label changed (and so its URL or
+ * Markdown).
+ */
+export function badgeNewlyPublished(
+  before: FilterBadge | null | undefined,
+  after: FilterBadge | null | undefined,
+): boolean {
+  if (!after?.enabled || !after.slug) return false;
+  return (
+    !before?.enabled ||
+    before.slug !== after.slug ||
+    before.label !== after.label
+  );
+}

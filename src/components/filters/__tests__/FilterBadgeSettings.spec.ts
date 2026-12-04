@@ -33,16 +33,19 @@ vi.mock('primevue/usetoast', () => ({
 }));
 
 import FilterBadgeSettings from '../FilterBadgeSettings.vue';
+import { renderBadgeSvg, svgDataUri } from '@/utils/badge-svg';
 
-const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><title>ok</title></svg>';
+// What the API serves for the saved label "soc 2" of a failing filter.
+const SVG = renderBadgeSvg('soc 2', 'failing');
 
 function mountSettings(
   saved: FilterBadge,
   badge: FilterBadge = { ...saved },
+  filterId: string | null = 'f-1',
 ): VueWrapper {
   const wrapper: VueWrapper = mount(FilterBadgeSettings, {
     props: {
-      filterId: 'f-1',
+      filterId: filterId ?? undefined,
       filterName: 'Payments Service',
       saved,
       modelValue: badge,
@@ -59,6 +62,14 @@ function mountSettings(
     },
   });
   return wrapper;
+}
+
+function previewSrc(wrapper: VueWrapper): string | undefined {
+  return wrapper.find('[data-testid="badge-preview-image"]').attributes('src');
+}
+
+function caption(wrapper: VueWrapper): string {
+  return wrapper.find('[data-testid="badge-preview-caption"]').text();
 }
 
 function lastModel(wrapper: VueWrapper): FilterBadge {
@@ -99,31 +110,87 @@ describe('FilterBadgeSettings', () => {
     );
   });
 
-  it('skips the preview without evidence:read', async () => {
+  it('renders the label with an unknown state without evidence:read', async () => {
     perms.evidenceRead = false;
     const wrapper = mountSettings(unpublished);
     await flushPromises();
 
     expect(get).not.toHaveBeenCalled();
-    expect(wrapper.find('[data-testid="badge-preview-image"]').exists()).toBe(
-      false,
+    expect(previewSrc(wrapper)).toBe(
+      svgDataUri(renderBadgeSvg('compliance', 'unknown')),
     );
+    expect(caption(wrapper)).toMatch(/permission to read evidence/);
   });
 
-  it('offers a retry when the preview fails', async () => {
+  it('offers a retry when the preview fails, rendering the label meanwhile', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     get.mockRejectedValueOnce(new Error('boom'));
-    const wrapper = mountSettings(unpublished);
+    const wrapper = mountSettings(published);
     await flushPromises();
 
+    expect(previewSrc(wrapper)).toBe(
+      svgDataUri(renderBadgeSvg('soc 2', 'unknown')),
+    );
     await wrapper
       .find('[data-testid="badge-preview-error"] button')
       .trigger('click');
     await flushPromises();
     expect(get).toHaveBeenCalledTimes(2);
-    expect(wrapper.find('[data-testid="badge-preview-image"]').exists()).toBe(
+    expect(previewSrc(wrapper)).toBe(svgDataUri(SVG));
+    expect(wrapper.find('[data-testid="badge-preview-error"]').exists()).toBe(
+      false,
+    );
+  });
+
+  it('previews an edited label live, with the saved filter state', async () => {
+    const wrapper = mountSettings(published);
+    await flushPromises();
+    expect(previewSrc(wrapper)).toBe(svgDataUri(SVG));
+    expect(caption(wrapper)).toBe('Current state');
+
+    await wrapper.find('[data-testid="badge-label"]').setValue('  pci dss ');
+    expect(previewSrc(wrapper)).toBe(
+      svgDataUri(renderBadgeSvg('pci dss', 'failing')),
+    );
+    expect(caption(wrapper)).toBe('Unsaved label, current state');
+    expect(
+      wrapper
+        .find('[data-testid="badge-preview-image"]')
+        .attributes('data-source'),
+    ).toBe('client');
+
+    // Back to the saved label (whitespace aside): the server's render again.
+    await wrapper.find('[data-testid="badge-label"]').setValue('soc 2 ');
+    expect(previewSrc(wrapper)).toBe(svgDataUri(SVG));
+    expect(caption(wrapper)).toBe('Current state');
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it('works without a saved filter: no server preview and no embed', async () => {
+    const wrapper = mountSettings(
+      unpublished,
+      { enabled: true, label: 'soc 2', slug: 'payments' },
+      null,
+    );
+    await flushPromises();
+
+    expect(get).not.toHaveBeenCalled();
+    expect(previewSrc(wrapper)).toBe(
+      svgDataUri(renderBadgeSvg('soc 2', 'unknown')),
+    );
+    expect(caption(wrapper)).toMatch(/once the filter is saved/);
+    expect(wrapper.find('[data-testid="badge-embed"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="badge-publishing"]').exists()).toBe(
       true,
     );
+  });
+
+  it('suggests the slug from the name as currently typed', async () => {
+    const wrapper = mountSettings(unpublished);
+    await wrapper.setProps({ filterName: 'Billing Team' });
+    await wrapper.find('[data-testid="badge-enabled"]').setValue(true);
+
+    expect(lastModel(wrapper).slug).toBe('billing-team');
   });
 
   it('suggests a slug from the filter name when publishing without one', async () => {
