@@ -1,0 +1,4 @@
+lisa-selfreview:
+pass 1 (strict) on d10bd65b: verdict approve. Checked core + vue-app rules (UI-API-003 text fetch via useAuthenticatedInstance kept; UI-ORDER-001: preview/serverState computeds are not read by the filterId watch; CORE-TEST-001: each new branch has a spec; CORE-SIZE-001: PR carries size-exception). make reviewable and npm run build pass.
+Deferred (nit, not fixed): when the server SVG loads but carries no recognisable state (API/UI drift), the caption reads "The state shows once it can be loaded." rather than naming the drift.
+Deferred (nit, not fixed): onFilterSaved does not catch a failed list refresh; the previous @saved="refreshDashboards()" did not either.
