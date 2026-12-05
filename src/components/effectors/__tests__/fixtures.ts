@@ -2,6 +2,7 @@ import type {
   Effect,
   EffectorAction,
   EffectorTargetScheme,
+  ParamSchema,
   RuleSource,
 } from '@/types/effectors';
 
@@ -131,6 +132,146 @@ export const githubAction: EffectorAction = {
   fresh: false,
 };
 
+// ── Action parameters (as GET /api/effector-actions returns them: keys verbatim) ──────
+
+const variables = [
+  { name: '.Rule', description: "The rule's name" },
+  { name: '.Subject.Title', description: "The subject's title" },
+];
+
+const template = (title: string, def: string, description?: string) => ({
+  type: 'string',
+  format: 'template',
+  title,
+  default: def,
+  ...(description ? { description } : {}),
+  'x-ccf-variables': variables,
+});
+
+const reply = (description: string, def: string): ParamSchema => ({
+  type: 'object',
+  additionalProperties: false,
+  'x-ccf-order': ['reply', 'text'],
+  // Key order scrambled on purpose: jsonb doesn't keep it, x-ccf-order does.
+  properties: {
+    text: { ...template('Reply text', def), 'x-ccf-depends-on': 'reply' },
+    reply: { type: 'boolean', title: 'Reply', default: true, description },
+  },
+});
+
+/**
+ * Every construct of the schema subset, shaped like the Slack plugin's schema: top-level
+ * appearance fields, and everything done on a transition under `on.<transition>`.
+ */
+export const slackParamsSchema: ParamSchema = {
+  type: 'object',
+  additionalProperties: false,
+  'x-ccf-order': ['layout', 'show_labels', 'on'],
+  properties: {
+    on: {
+      type: 'object',
+      title: 'What happens in Slack',
+      'x-ccf-order': [
+        'activated',
+        'repeated',
+        'finished',
+        'cleared',
+        'occurred',
+      ],
+      properties: {
+        cleared: {
+          type: 'object',
+          title: 'When it clears',
+          description: 'Marks the message resolved and replies in its thread',
+          'x-ccf-order': ['resolve', 'reply', 'text'],
+          properties: {
+            text: {
+              ...template('Reply text', 'No longer matching.'),
+              'x-ccf-depends-on': 'reply',
+            },
+            resolve: { type: 'boolean', title: 'Resolve', default: true },
+            reply: { type: 'boolean', title: 'Reply', default: true },
+          },
+        },
+        occurred: {
+          type: 'object',
+          title: 'When an event happens',
+          'x-ccf-order': ['text'],
+          properties: {
+            text: template('Text', '{{.Rule}}: {{.Subject.Title}}'),
+          },
+        },
+        repeated: {
+          ...reply('Reply on a repeat', 'Reminder {{.RepeatCount}}'),
+          title: 'On each reminder',
+          description: 'Replies in the thread of every open message',
+        },
+        activated: {
+          type: 'object',
+          title: 'When it fires',
+          description: 'Posts one message per subject that starts matching',
+          'x-ccf-order': ['style', 'title', 'text'],
+          properties: {
+            text: template('Text', '{{.Subject.Title}}'),
+            title: template(
+              'Title',
+              '{{.Rule}}',
+              'The message title (Go text/template)',
+            ),
+            style: {
+              type: 'string',
+              enum: ['neutral', 'good', 'bad', 'warning'],
+              title: 'Style',
+              default: 'neutral',
+            },
+          },
+        },
+        // No title: the form falls back to the transition's label.
+        finished: reply('Reply on the last repeat', 'Last reminder'),
+      },
+    },
+    max_lines: { type: 'integer', minimum: 1, maximum: 20, default: 5 },
+    footer: { type: 'string', title: 'Footer', maxLength: 10 },
+    show_labels: {
+      type: 'boolean',
+      title: 'Show labels',
+      default: true,
+      description: "List the subject's labels",
+    },
+    mentions: {
+      type: 'array',
+      title: 'Mentions',
+      items: { type: 'string', enum: ['here', 'channel', 'owner'] },
+      default: ['owner'],
+    },
+    layout: {
+      type: 'string',
+      enum: ['short', 'detailed'],
+      title: 'Layout',
+      default: 'detailed',
+      description: 'One line per subject, or details',
+    },
+  },
+};
+
+const slackEffectiveDefaults = {
+  layout: 'detailed',
+  show_labels: true,
+  max_lines: 5,
+  mentions: ['owner'],
+  on: {
+    activated: {
+      style: 'neutral',
+      title: '{{.Rule}}',
+      text: '{{.Subject.Title}}',
+    },
+    repeated: { reply: true, text: 'Reminder {{.RepeatCount}}' },
+    finished: { reply: true, text: 'Last reminder' },
+    cleared: { resolve: true, reply: true, text: 'No longer matching.' },
+    occurred: { text: '{{.Rule}}: {{.Subject.Title}}' },
+  },
+};
+
 // ── Target schemes: one plugin declaring three, actions accepting one each ──────────
 
 const channelScheme: EffectorTargetScheme = {
@@ -152,7 +293,7 @@ const userScheme: EffectorTargetScheme = {
   example: 'slack-user:U0123ABCDE',
 };
 
-/** Accepts slack-channel only. */
+/** Accepts slack-channel only; the operator locks `layout` to short. */
 export const notifyChannel: EffectorAction = {
   ...slackAction,
   name: 'notify-channel',
@@ -160,9 +301,15 @@ export const notifyChannel: EffectorAction = {
   targets: { include: ['slack-channel:#ccf-*'], exclude: [] },
   targetSchemes: [channelScheme, userScheme, handleScheme],
   acceptedSchemes: [channelScheme],
+  params: {
+    schema: slackParamsSchema,
+    defaults: { layout: 'short' },
+    locked: ['layout'],
+    effectiveDefaults: { ...slackEffectiveDefaults, layout: 'short' },
+  },
 };
 
-/** Accepts slack-handle only. */
+/** Accepts slack-handle only; nothing locked. */
 export const notifyOwner: EffectorAction = {
   ...slackAction,
   name: 'notify-owner',
@@ -170,4 +317,10 @@ export const notifyOwner: EffectorAction = {
   targets: { include: ['slack-handle:*'], exclude: [] },
   targetSchemes: [channelScheme, userScheme, handleScheme],
   acceptedSchemes: [handleScheme],
+  params: {
+    schema: slackParamsSchema,
+    defaults: { layout: 'detailed' },
+    locked: [],
+    effectiveDefaults: { ...slackEffectiveDefaults, layout: 'detailed' },
+  },
 };
