@@ -8,12 +8,12 @@ import type {
   UseAxiosOptions,
   UseAxiosOptionsWithInitialData,
 } from '@vueuse/integrations/useAxios';
-import type { AxiosHeaders, AxiosRequestConfig } from 'axios';
+import type { AxiosRequestConfig } from 'axios';
 import type { DataResponse } from '@/stores/types.ts';
 import { shallowRef, toValue, watch, type Ref } from 'vue';
 import { useAxios } from '@vueuse/integrations/useAxios';
 import camelcaseKeys from 'camelcase-keys';
-import { default as _decamelizeKeys } from 'decamelize-keys';
+import { decamelizeKeys, decamelizeKeysExcept, jsonBody } from './caseKeys';
 
 declare module 'axios' {
   interface AxiosRequestConfig {
@@ -209,28 +209,12 @@ function useGuestApi<T>(
   };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const decamelizeKeys = (data: any, headers: AxiosHeaders) => {
-  // Enforce Content-Type header for JSON data
-  headers.set('Content-Type', 'application/json');
-
-  return JSON.stringify(_decamelizeKeys(data, { separator: '-', deep: true }));
-};
-
-// JSON body WITHOUT key transformation, for opaque documents whose keys must be sent verbatim
-// (e.g. agent config overlays: snake_case `policy_data`, plugin names and config keys).
-// It sets Content-Type explicitly: with a custom transformRequest axios no longer sets it,
-// and a bare JSON.stringify would go out as text/plain (agent remote-config design R13).
-const jsonBody = (data: unknown, headers: AxiosHeaders) => {
-  headers.set('Content-Type', 'application/json');
-  return JSON.stringify(data);
-};
-
 export {
   useAuthenticatedInstance,
   useGuestInstance,
   useDataApi,
   useGuestApi,
   decamelizeKeys,
+  decamelizeKeysExcept,
   jsonBody,
 };
