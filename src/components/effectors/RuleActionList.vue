@@ -1,0 +1,125 @@
+<template>
+  <div data-test="rule-action-list">
+    <p
+      v-if="!actions.length"
+      class="text-sm text-gray-500 dark:text-slate-400"
+      data-test="actions-empty"
+    >
+      No actions yet. A rule needs at least one action to do anything.
+    </p>
+    <ul v-else class="divide-y divide-ccf-300 dark:divide-slate-700">
+      <li
+        v-for="(a, i) in actions"
+        :key="a.id ?? i"
+        class="py-3 flex flex-wrap items-start justify-between gap-3"
+        data-test="rule-action-row"
+      >
+        <div class="min-w-0 space-y-1">
+          <p class="font-medium text-gray-900 dark:text-slate-200">
+            {{ a.agentName || a.agent }} / {{ a.action }}
+            <StatusTag v-if="a.status" :status="a.status" class="ml-1" />
+          </p>
+          <p class="text-xs text-gray-600 dark:text-slate-400">
+            {{ a.targetMode === 'expr' ? 'Target expression' : 'Target' }}:
+            <code class="break-all">{{ targetSummary(a) }}</code>
+          </p>
+          <p
+            v-if="a.delay || a.repeat || a.maxRepeats"
+            class="text-xs text-gray-500 dark:text-slate-400"
+          >
+            <span v-if="a.delay">Delay {{ a.delay }}</span>
+            <span v-if="a.repeat">
+              · Repeat every {{ a.repeat
+              }}<span v-if="a.maxRepeats">, up to {{ a.maxRepeats }}</span>
+            </span>
+          </p>
+          <div
+            v-if="paramLeaves(a.params).length"
+            class="text-xs text-gray-600 dark:text-slate-400"
+            data-test="rule-action-params"
+          >
+            <span class="text-gray-500 dark:text-slate-400">Parameters:</span>
+            <dl class="mt-0.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+              <template v-for="leaf in paramLeaves(a.params)" :key="leaf.path">
+                <dt>
+                  <code>{{ leaf.path }}</code>
+                </dt>
+                <dd class="min-w-0">
+                  <code
+                    class="whitespace-pre-wrap break-all text-gray-800 dark:text-slate-200"
+                    >{{ formatParamValue(leaf.value) }}</code
+                  >
+                </dd>
+              </template>
+            </dl>
+          </div>
+          <p
+            v-for="(msg, field) in errorsFor(i)"
+            :key="field"
+            class="text-xs text-red-500"
+            data-test="rule-action-error"
+          >
+            {{ field }}: {{ msg }}
+          </p>
+        </div>
+        <div v-if="editable" class="flex gap-2">
+          <TertiaryButton
+            data-test="rule-action-edit"
+            :disabled="disabled"
+            @click="emit('edit', i)"
+          >
+            Edit
+          </TertiaryButton>
+          <TertiaryButton
+            data-test="rule-action-remove"
+            :disabled="disabled"
+            @click="emit('remove', i)"
+          >
+            Remove
+          </TertiaryButton>
+        </div>
+      </li>
+    </ul>
+    <div v-if="editable" class="mt-3">
+      <SecondaryButton
+        data-test="rule-action-add"
+        :disabled="disabled"
+        @click="emit('add')"
+      >
+        Add action
+      </SecondaryButton>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+// A rule's actions with their status. Adding, editing and removing are emitted: on a saved
+// rule each is its own request (actions are resources); on a new rule they are drafts.
+import SecondaryButton from '@/volt/SecondaryButton.vue';
+import TertiaryButton from '@/volt/TertiaryButton.vue';
+import StatusTag from './StatusTag.vue';
+import { targetSummary, type RuleActionDraft } from './drafts';
+import { formatParamValue, paramLeaves } from './params';
+import { scopedFieldErrors, type FieldErrors } from '@/composables/effectors';
+
+const props = withDefaults(
+  defineProps<{
+    actions: RuleActionDraft[];
+    editable?: boolean;
+    disabled?: boolean;
+    /** The rule's 422 field errors; `actions[i].…` entries are shown on row i. */
+    errors?: FieldErrors;
+  }>(),
+  { editable: false, disabled: false, errors: () => ({}) },
+);
+
+const emit = defineEmits<{
+  add: [];
+  edit: [index: number];
+  remove: [index: number];
+}>();
+
+function errorsFor(i: number): FieldErrors {
+  return scopedFieldErrors(props.errors, `actions[${i}].`);
+}
+</script>
