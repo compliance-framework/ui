@@ -32,4 +32,6 @@ export const CodeMergeView = defineAsyncComponent({
 });
 
 export type { EditorDiagnostic } from './diagnostics';
-export type { EditorLanguage } from './languages';
+export type { EditorLanguage, LanguageOptions } from './languages';
+export type { CelDeclarations } from './languages/cel-completion';
+export { parseCelIssues, type CelIssue } from './languages/cel-completion';
