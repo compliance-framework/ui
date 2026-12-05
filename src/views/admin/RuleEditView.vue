@@ -52,6 +52,19 @@
         <RuleActionList :actions="actions" :errors="fieldErrors" />
       </PageCard>
 
+      <PageCard>
+        <h2
+          class="text-lg font-semibold text-gray-900 dark:text-slate-200 mb-4"
+        >
+          Preview
+        </h2>
+        <RulePreview
+          :input="previewInput"
+          :disabled="saving || !form.when.trim()"
+          @field-errors="onPreviewErrors"
+        />
+      </PageCard>
+
       <PageCard v-if="isEdit">
         <h2
           class="text-lg font-semibold text-gray-900 dark:text-slate-200 mb-4"
@@ -87,6 +100,7 @@ import PageCard from '@/components/PageCard.vue';
 import RouterLinkButton from '@/components/RouterLinkButton.vue';
 import RuleForm from '@/components/effectors/RuleForm.vue';
 import RuleActionList from '@/components/effectors/RuleActionList.vue';
+import RulePreview from '@/components/effectors/RulePreview.vue';
 import RuleErrors from '@/components/effectors/RuleErrors.vue';
 import {
   draftFromAction,
@@ -152,6 +166,18 @@ function applyRule(rule: Rule) {
   actions.value = rule.actions.map(draftFromAction);
   ruleErrors.value = rule.errors ?? [];
   savedActions.value = rule.actions;
+}
+
+// The preview evaluates the rule as written, with every action listed.
+function previewInput() {
+  return ruleInputFrom(form.value, actions.value);
+}
+
+function onPreviewErrors(errors: FieldErrors) {
+  fieldErrors.value = errors;
+  message.value = Object.keys(errors).length
+    ? 'The rule has errors; see the fields below.'
+    : undefined;
 }
 
 onMounted(async () => {
