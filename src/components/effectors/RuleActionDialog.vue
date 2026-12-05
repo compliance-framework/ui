@@ -10,6 +10,7 @@
         v-model="draft"
         :effector-actions="effectorActions"
         :source="source"
+        :rule-kind="ruleKind"
         :errors="errors"
         :disabled="saving"
       />
@@ -40,7 +41,7 @@ import SecondaryButton from '@/volt/SecondaryButton.vue';
 import RuleActionForm from './RuleActionForm.vue';
 import { emptyActionDraft, type RuleActionDraft } from './drafts';
 import { validateActionDraft } from './validate';
-import type { EffectorAction, RuleSource } from '@/types/effectors';
+import type { EffectorAction, RuleKind, RuleSource } from '@/types/effectors';
 import type { FieldErrors } from '@/composables/effectors';
 
 const visible = defineModel<boolean>('visible', { required: true });
@@ -51,6 +52,8 @@ const props = withDefaults(
     action?: RuleActionDraft;
     effectorActions: EffectorAction[];
     source?: RuleSource;
+    /** The rule's kind (see RuleActionForm). */
+    ruleKind?: RuleKind;
     errors?: FieldErrors;
     message?: string;
     saving?: boolean;
@@ -58,6 +61,7 @@ const props = withDefaults(
   {
     action: undefined,
     source: undefined,
+    ruleKind: undefined,
     errors: () => ({}),
     message: undefined,
     saving: false,

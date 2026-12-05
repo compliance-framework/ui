@@ -107,6 +107,7 @@
     :action="editingIndex === undefined ? undefined : actions[editingIndex]"
     :effector-actions="effectorActions"
     :source="selectedSource"
+    :rule-kind="ruleKind"
     :errors="actionErrors"
     :message="actionMessage"
     :saving="actionSaving"

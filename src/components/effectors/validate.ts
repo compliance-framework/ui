@@ -1,6 +1,7 @@
 import type { EffectorAction } from '@/types/effectors';
 import type { FieldErrors } from '@/composables/effectors';
 import { checkIdentity, isDuration, type RuleActionDraft } from './drafts';
+import { checkParams } from './params';
 
 /** Client-side checks of a rule action, keyed like the API's field errors. */
 export function validateActionDraft(
@@ -24,6 +25,14 @@ export function validateActionDraft(
     errors['max-repeats'] = 'Must not be negative.';
   } else if (draft.maxRepeats && !draft.repeat.trim()) {
     errors['max-repeats'] = 'Max repeats needs repeat.';
+  }
+  // Parameters are checked only against a registered action; the API checks them anyway.
+  if (action) {
+    for (const [path, msg] of Object.entries(
+      checkParams(action.params, draft.params),
+    )) {
+      errors[`params.${path}`] = msg;
+    }
   }
   return errors;
 }

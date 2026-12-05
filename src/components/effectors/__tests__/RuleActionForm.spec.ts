@@ -192,21 +192,93 @@ describe('RuleActionForm', () => {
     expect(current(wrapper).identity).toBe('');
   });
 
-  it('keeps params on the same action and drops them on another', async () => {
+  it('edits params with the schema form and prunes them on action change', async () => {
     const wrapper = mountForm(
       {
         ...emptyActionDraft(),
         agent: 'agent-notify',
-        action: 'notify-channel',
-        params: { layout: 'short' },
+        action: 'notify-owner',
+        identity: 'slack-handle:alice',
       },
       {},
       [notifyChannel, notifyOwner],
     );
-    const picker = wrapper.find('[data-test="action-picker"]');
-    await picker.setValue('agent-notify::notify-channel');
-    expect(current(wrapper).params).toEqual({ layout: 'short' });
-    await picker.setValue('agent-notify::notify-owner');
-    expect(current(wrapper).params).toEqual({});
+    const form = wrapper.find('[data-test="params-form"]');
+    expect(form.exists()).toBe(true);
+    expect(form.text()).toContain('Customise (0 set)');
+    await wrapper.find('[data-test="params-toggle"]').trigger('click');
+    await wrapper.find('[data-param-path="layout"] select').setValue('short');
+    await wrapper
+      .find('[data-test="params-panel-toggle-on.activated"]')
+      .trigger('click');
+    await wrapper
+      .find('[data-param-path="on.activated.style"] select')
+      .setValue('bad');
+    expect(current(wrapper).params).toEqual({
+      layout: 'short',
+      on: { activated: { style: 'bad' } },
+    });
+
+    // notify-channel locks layout: switching drops it and shows the operator's value.
+    await wrapper
+      .find('[data-test="action-picker"]')
+      .setValue('agent-notify::notify-channel');
+    expect(current(wrapper).params).toEqual({
+      on: { activated: { style: 'bad' } },
+    });
+    await wrapper.find('[data-test="params-toggle"]').trigger('click');
+    expect(
+      wrapper
+        .find('[data-param-path="layout"] [data-test="param-locked"]')
+        .text(),
+    ).toContain('short');
+  });
+
+  it("shows the API's params errors on their fields", async () => {
+    const wrapper = mountForm(
+      {
+        ...emptyActionDraft(),
+        agent: 'agent-notify',
+        action: 'notify-owner',
+        identity: 'slack-handle:alice',
+        params: { on: { activated: { style: 'bad' } } },
+      },
+      { 'params.on.activated.style': 'nope' },
+      [notifyChannel, notifyOwner],
+    );
+    await nextTick();
+    expect(
+      wrapper.find('[data-test="param-error-on.activated.style"]').text(),
+    ).toBe('nope');
+  });
+
+  it('passes the rule kind and the repeat to the params form', async () => {
+    const wrapper = mount(RuleActionForm, {
+      props: {
+        modelValue: {
+          ...emptyActionDraft(),
+          agent: 'agent-notify',
+          action: 'notify-owner',
+          identity: 'slack-handle:alice',
+        },
+        'onUpdate:modelValue': (v: RuleActionDraft) =>
+          wrapper.setProps({ modelValue: v }),
+        effectorActions: [notifyOwner],
+        source: evidenceSource,
+        ruleKind: 'state' as const,
+      },
+    });
+    await wrapper.find('[data-test="params-toggle"]').trigger('click');
+    const panel = (p: string) =>
+      wrapper.find(`[data-test="params-panel-${p}"]`);
+    expect(panel('on.occurred').exists()).toBe(false);
+    expect(
+      panel('on.repeated').find('[data-test="params-panel-summary"]').text(),
+    ).toBe('Set Repeat to use this');
+    await wrapper.find('input[data-test="action-repeat"]').setValue('24h');
+    expect(current(wrapper).repeat).toBe('24h');
+    expect(
+      panel('on.repeated').find('[data-test="params-panel-summary"]').text(),
+    ).toBe('Defaults');
   });
 });

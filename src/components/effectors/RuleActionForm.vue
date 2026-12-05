@@ -267,6 +267,20 @@
         </p>
       </div>
     </div>
+
+    <EffectorParamsForm
+      v-if="
+        selected &&
+        (hasParams(selected.params) || countSet(fields.params.value) > 0)
+      "
+      :key="selectedKey"
+      v-model="fields.params.value"
+      :params="selected.params"
+      :errors="paramServerErrors"
+      :disabled="disabled"
+      :rule-kind="ruleKind"
+      :repeat="fields.repeat.value"
+    />
   </div>
 </template>
 
@@ -278,10 +292,16 @@ import { computed, ref, useId, watch } from 'vue';
 import FormInput from '@/components/forms/FormInput.vue';
 import CelEditor from './CelEditor.vue';
 import StatusTag from './StatusTag.vue';
-import { groupByAgent, type FieldErrors } from '@/composables/effectors';
+import EffectorParamsForm from './EffectorParamsForm.vue';
+import {
+  groupByAgent,
+  scopedFieldErrors,
+  type FieldErrors,
+} from '@/composables/effectors';
 import { acceptedSchemes, splitIdentity, type RuleActionDraft } from './drafts';
+import { countSet, hasParams, pruneParams } from './params';
 import { validateActionDraft } from './validate';
-import type { EffectorAction, RuleSource } from '@/types/effectors';
+import type { EffectorAction, RuleKind, RuleSource } from '@/types/effectors';
 
 const model = defineModel<RuleActionDraft>({ required: true });
 
@@ -289,11 +309,14 @@ const props = withDefaults(
   defineProps<{
     effectorActions: EffectorAction[];
     source?: RuleSource;
+    /** The rule's kind: the params form shows only the transitions it can have. */
+    ruleKind?: RuleKind;
     errors?: FieldErrors;
     disabled?: boolean;
   }>(),
   {
     source: undefined,
+    ruleKind: undefined,
     errors: () => ({}),
     disabled: false,
   },
@@ -316,6 +339,7 @@ const fields = {
   expr: field('expr'),
   delay: field('delay'),
   repeat: field('repeat'),
+  params: field('params'),
 };
 const SEP = '::';
 const keyOf = (agent: string, action: string) =>
@@ -344,6 +368,11 @@ const shownErrors = computed<FieldErrors>(() => ({
   ...clientErrors.value,
   ...props.errors,
 }));
+
+/** The API's `params.<path>` errors, keyed by path for the params form. */
+const paramServerErrors = computed(() =>
+  scopedFieldErrors(props.errors, 'params.'),
+);
 
 const pickerError = computed(
   () =>
@@ -419,8 +448,8 @@ function pick(key: string) {
   const a = props.effectorActions.find(
     (x) => x.agent === agent && x.name === action,
   );
-  // Keep the identity only if the new action accepts its scheme. Parameters belong to
-  // one action's schema: another action starts without any.
+  // Keep the identity only if the new action accepts its scheme, and only the parameters
+  // the new action can take.
   const { scheme } = splitIdentity(model.value.identity);
   const keepIdentity =
     !scheme || acceptedSchemes(a).some((sc) => sc.name === scheme);
@@ -431,10 +460,7 @@ function pick(key: string) {
     action,
     agentName: a?.agentName ?? model.value.agentName,
     identity: keepIdentity ? model.value.identity : '',
-    params:
-      agent === model.value.agent && action === model.value.action
-        ? model.value.params
-        : {},
+    params: pruneParams(a?.params, model.value.params),
   };
 }
 
