@@ -2,6 +2,13 @@ export { useRules, type RuleListFilter } from './useRules';
 export { useRuleActions, normalizeAction } from './useRuleActions';
 export { useRulePreview } from './useRulePreview';
 export { useRuleSources } from './useRuleSources';
+export { useEffects } from './useEffects';
+export { useEffectorActions, groupByAgent } from './useEffectorActions';
+export {
+  useAgentEffector,
+  rulesFromConflict,
+  type AgentDeleteResult,
+} from './useAgentEffector';
 export {
   fieldErrorsOf,
   errorMessage,
