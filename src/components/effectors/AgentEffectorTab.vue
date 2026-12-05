@@ -227,10 +227,12 @@
         </p>
         <ul v-if="effector?.usedBy.length" class="text-sm space-y-1">
           <li v-for="u in effector.usedBy" :key="u.ruleActionId">
-            <!-- Linked to the rule once the rule routes land. -->
-            <span class="font-medium" data-test="effector-used-by-rule">{{
-              u.ruleName
-            }}</span>
+            <RouterLink
+              :to="{ name: 'admin-rule-detail', params: { id: u.ruleId } }"
+              class="text-blue-700 dark:text-blue-300 hover:underline"
+              data-test="effector-used-by-rule"
+              >{{ u.ruleName }}</RouterLink
+            >
             <span class="text-gray-500 dark:text-slate-400">
               · {{ u.effectorAction }}</span
             >
@@ -247,6 +249,7 @@
 // (fresh or stale), the effector actions it registered, the rule actions using it, and a
 // Resync button. Changes need admin:manage; reading needs agent:read.
 import { computed, onMounted, ref, shallowRef, useId, watch } from 'vue';
+import { RouterLink } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import FormInput from '@/components/forms/FormInput.vue';
 import PrimaryButton from '@/volt/PrimaryButton.vue';

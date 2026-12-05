@@ -152,6 +152,12 @@ const sections: Array<NavigationSection> = [
             permission: { resource: RESOURCES.AGENT, action: ACTIONS.READ },
           },
           {
+            name: 'admin-rules',
+            title: 'Rules',
+            abbr: 'RUL',
+            permission: { resource: RESOURCES.RULE, action: ACTIONS.READ },
+          },
+          {
             name: 'admin-import',
             title: 'Import',
             abbr: 'IMP',

@@ -68,6 +68,37 @@ describe('router', () => {
     });
   });
 
+  it('gates the rule pages on rule permissions (effectors)', () => {
+    const permissionOf = (name: string) =>
+      router.getRoutes().find((r) => r.name === name)?.meta.permission;
+    expect(permissionOf('admin-rules')).toEqual({
+      resource: 'rule',
+      action: 'read',
+    });
+    expect(permissionOf('admin-rule-create')).toEqual({
+      resource: 'rule',
+      action: 'create',
+    });
+    expect(permissionOf('admin-rule-detail')).toEqual({
+      resource: 'rule',
+      action: 'read',
+    });
+    expect(permissionOf('admin-rule-edit')).toEqual({
+      resource: 'rule',
+      action: 'update',
+    });
+    expect(permissionOf('admin-rule-effect')).toEqual({
+      resource: 'rule',
+      action: 'read',
+    });
+    expect(
+      router.resolve({
+        name: 'admin-rule-effect',
+        params: { id: 'r1', effectId: 'e1' },
+      }).path,
+    ).toBe('/admin/rules/r1/effects/e1');
+  });
+
   it('registers the dashboard suggestions review route behind auth meta', () => {
     const route = router
       .getRoutes()

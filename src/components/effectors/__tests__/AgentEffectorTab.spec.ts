@@ -23,7 +23,12 @@ vi.mock('@/composables/effectors', async (importOriginal) => ({
   }),
 }));
 
-const stubs = { RouterLink: { props: ['to'], template: '<a><slot /></a>' } };
+const stubs = {
+  RouterLink: {
+    props: ['to'],
+    template: '<a :data-to="JSON.stringify(to)"><slot /></a>',
+  },
+};
 
 function view(over: Partial<AgentEffector> = {}): AgentEffector {
   return {
@@ -142,6 +147,9 @@ describe('AgentEffectorTab', () => {
         .findAll('[data-test="effector-used-by-rule"]')
         .map((r) => r.text()),
     ).toEqual(['Payments', 'Payments', 'Baseline']);
+    expect(
+      wrapper.find('[data-test="effector-used-by-rule"]').attributes('data-to'),
+    ).toBe(JSON.stringify({ name: 'admin-rule-detail', params: { id: 'r1' } }));
     expect(wrapper.find('[data-test="effector-deliveries"]').text()).toBe(
       '99.8% delivered (998 of 1000, 2 failed)',
     );
