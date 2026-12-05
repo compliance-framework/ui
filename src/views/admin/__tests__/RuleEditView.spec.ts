@@ -1,9 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { computed } from 'vue';
+import { computed, defineComponent, h } from 'vue';
 import { AxiosError, AxiosHeaders } from 'axios';
 import RuleEditView from '../RuleEditView.vue';
-import { evidenceSource } from '@/components/effectors/__tests__/fixtures';
+import {
+  evidenceSource,
+  slackAction,
+} from '@/components/effectors/__tests__/fixtures';
 import type { Rule } from '@/types/effectors';
 
 const state = vi.hoisted(() => ({
@@ -12,12 +15,20 @@ const state = vi.hoisted(() => ({
   createRule: vi.fn(),
   updateRule: vi.fn(),
   getRule: vi.fn(),
+  createAction: vi.fn(),
+  updateAction: vi.fn(),
+  deleteAction: vi.fn(),
+  listEffectorActions: vi.fn(),
+  confirmRequire: vi.fn(),
   toastAdd: vi.fn(),
 }));
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: state.params }),
   useRouter: () => ({ push: state.push }),
+}));
+vi.mock('primevue/useconfirm', () => ({
+  useConfirm: () => ({ require: state.confirmRequire }),
 }));
 vi.mock('primevue/usetoast', () => ({
   useToast: () => ({ add: state.toastAdd }),
@@ -40,12 +51,56 @@ vi.mock('@/composables/effectors', async (importOriginal) => ({
     updateRule: state.updateRule,
     getRule: state.getRule,
   }),
+  useRuleActions: () => ({
+    createAction: state.createAction,
+    updateAction: state.updateAction,
+    deleteAction: state.deleteAction,
+  }),
+  useEffectorActions: () => ({
+    listEffectorActions: state.listEffectorActions,
+  }),
 }));
+
+// The dialog is a Volt Dialog; the stub saves a fixed draft when asked.
+const draft = {
+  agent: 'agent-notify',
+  agentName: 'platform-notify',
+  action: 'notify-platform',
+  targetMode: 'identity',
+  identity: 'slack-channel:#platform',
+  expr: '',
+  delay: '',
+  repeat: '',
+  maxRepeats: null,
+};
+const RuleActionDialogStub = defineComponent({
+  name: 'RuleActionDialog',
+  props: [
+    'visible',
+    'action',
+    'effectorActions',
+    'source',
+    'errors',
+    'message',
+    'saving',
+  ],
+  emits: ['update:visible', 'save'],
+  setup(props, { emit }) {
+    return () =>
+      props.visible
+        ? h('button', {
+            'data-test': 'dialog-save',
+            onClick: () => emit('save', { ...draft, ...(props.action ?? {}) }),
+          })
+        : null;
+  },
+});
 
 function mountView() {
   return mount(RuleEditView, {
     global: {
       stubs: {
+        RuleActionDialog: RuleActionDialogStub,
         RouterLinkButton: { props: ['to'], template: '<a><slot /></a>' },
         Message: { template: '<div><slot /></div>' },
         RulePreview: {
@@ -74,6 +129,7 @@ function unprocessable(errors: Record<string, string>) {
 beforeEach(() => {
   vi.clearAllMocks();
   state.params = {};
+  state.listEffectorActions.mockResolvedValue([slackAction]);
 });
 
 describe('RuleEditView (create)', () => {
@@ -107,11 +163,52 @@ describe('RuleEditView (create)', () => {
     });
   });
 
-  it('shows 422 field errors next to the fields', async () => {
+  it('creates a rule with its actions in one request', async () => {
+    state.createRule.mockResolvedValue({ id: 'r9', warnings: [] });
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find('[data-test="rule-name"]').setValue('Payments alerts');
+    await wrapper
+      .find('[data-test="cel-editor"] textarea')
+      .setValue('subject.status == "not-satisfied"');
+    await wrapper.find('[data-test="rule-for"]').setValue('15m');
+    await wrapper.find('[data-test="rule-action-add"]').trigger('click');
+    await wrapper.find('[data-test="dialog-save"]').trigger('click');
+    expect(wrapper.findAll('[data-test="rule-action-row"]')).toHaveLength(1);
+
+    await wrapper.find('[data-test="rule-save"]').trigger('click');
+    await flushPromises();
+    expect(state.createRule).toHaveBeenCalledWith({
+      name: 'Payments alerts',
+      description: '',
+      enabled: true,
+      trigger: {
+        source: 'evidence',
+        when: 'subject.status == "not-satisfied"',
+        for: '15m',
+      },
+      actions: [
+        {
+          effector: { agent: 'agent-notify', action: 'notify-platform' },
+          target: { identity: 'slack-channel:#platform' },
+          delay: '',
+          repeat: '',
+          maxRepeats: undefined,
+        },
+      ],
+    });
+    expect(state.push).toHaveBeenCalledWith({
+      name: 'admin-rule-detail',
+      params: { id: 'r9' },
+    });
+  });
+
+  it('shows 422 field errors next to the fields and the action', async () => {
     state.createRule.mockRejectedValue(
       unprocessable({
         name: 'required',
         'trigger.when': "line 1, col 9: undefined field 'staus'",
+        'actions[0].target.identity': 'not allowed by notify-platform',
       }),
     );
     const wrapper = mountView();
@@ -120,6 +217,8 @@ describe('RuleEditView (create)', () => {
     await wrapper
       .find('[data-test="cel-editor"] textarea')
       .setValue('subject.staus');
+    await wrapper.find('[data-test="rule-action-add"]').trigger('click');
+    await wrapper.find('[data-test="dialog-save"]').trigger('click');
     await wrapper.find('[data-test="rule-save"]').trigger('click');
     await flushPromises();
     expect(wrapper.find('[data-test="rule-message"]').exists()).toBe(true);
@@ -129,7 +228,16 @@ describe('RuleEditView (create)', () => {
     expect(wrapper.find('[data-test="cel-errors"]').text()).toContain(
       "undefined field 'staus'",
     );
+    expect(wrapper.find('[data-test="rule-action-error"]').text()).toBe(
+      'target.identity: not allowed by notify-platform',
+    );
     expect(state.push).not.toHaveBeenCalled();
+    // Removing a draft drops the positional action errors.
+    await wrapper.find('[data-test="rule-action-remove"]').trigger('click');
+    expect(wrapper.find('[data-test="rule-action-error"]').exists()).toBe(
+      false,
+    );
+    expect(wrapper.find('[data-test="cel-errors"]').exists()).toBe(true);
   });
 
   it('previews the rule as written and shows its field errors', async () => {
@@ -152,6 +260,18 @@ describe('RuleEditView (create)', () => {
     preview.vm.$emit('field-errors', {});
     await flushPromises();
     expect(wrapper.find('[data-test="rule-message"]').exists()).toBe(false);
+  });
+
+  it('warns when the effector actions cannot be loaded', async () => {
+    state.listEffectorActions.mockRejectedValue(new Error('Network Error'));
+    mountView();
+    await flushPromises();
+    expect(state.toastAdd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        severity: 'warn',
+        detail: 'Network Error',
+      }),
+    );
   });
 
   it('shows any other failure as a message', async () => {
@@ -246,5 +366,62 @@ describe('RuleEditView (edit)', () => {
     const wrapper = mountView();
     await flushPromises();
     expect(wrapper.text()).toContain('Error loading the rule.');
+  });
+
+  it('saves each action change as its own request', async () => {
+    state.params = { id: 'r1' };
+    state.getRule.mockResolvedValue(rule);
+    state.updateAction.mockResolvedValue({ ...rule.actions[0], warnings: [] });
+    state.createAction.mockResolvedValue({ ...rule.actions[0], id: 'a2' });
+    const wrapper = mountView();
+    await flushPromises();
+    expect(
+      (wrapper.find('[data-test="rule-for"]').element as HTMLInputElement)
+        .value,
+    ).toBe('30m');
+
+    await wrapper.find('[data-test="rule-action-edit"]').trigger('click');
+    await wrapper.find('[data-test="dialog-save"]').trigger('click');
+    await flushPromises();
+    expect(state.updateAction).toHaveBeenCalledWith(
+      'r1',
+      'a1',
+      expect.objectContaining({ target: { identity: 'slack-channel:#a' } }),
+    );
+
+    await wrapper.find('[data-test="rule-action-add"]').trigger('click');
+    await wrapper.find('[data-test="dialog-save"]').trigger('click');
+    await flushPromises();
+    expect(state.createAction).toHaveBeenCalledWith(
+      'r1',
+      expect.objectContaining({
+        effector: { agent: 'agent-notify', action: 'notify-platform' },
+      }),
+    );
+    expect(wrapper.findAll('[data-test="rule-action-row"]')).toHaveLength(2);
+
+    state.updateRule.mockResolvedValue({ ...rule, warnings: [] });
+    await wrapper.find('[data-test="rule-save"]').trigger('click');
+    await flushPromises();
+    expect(state.updateRule).toHaveBeenCalledWith(
+      'r1',
+      expect.objectContaining({
+        name: 'R',
+        trigger: { source: 'evidence', when: 'true', for: '30m' },
+      }),
+    );
+  });
+
+  it('confirms before removing a saved action', async () => {
+    state.params = { id: 'r1' };
+    state.getRule.mockResolvedValue(rule);
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find('[data-test="rule-action-remove"]').trigger('click');
+    expect(state.confirmRequire).toHaveBeenCalled();
+    await state.confirmRequire.mock.calls[0][0].accept();
+    await flushPromises();
+    expect(state.deleteAction).toHaveBeenCalledWith('r1', 'a1');
+    expect(wrapper.find('[data-test="actions-empty"]').exists()).toBe(true);
   });
 });
