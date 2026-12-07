@@ -36,7 +36,6 @@ function view(over: Partial<AgentEffector> = {}): AgentEffector {
     webhookUrl: 'https://agent.example/v1/webhook',
     status: 'ready',
     verifiedAt: '2026-01-01T00:00:00Z',
-    resyncRequested: false,
     instances: [
       {
         instanceId: '3c9e0000-1111',

@@ -434,7 +434,6 @@ export interface AgentEffectorInstance {
   revision: number;
   registeredAt: string;
   heartbeatAt?: string;
-  heldDigest?: string;
   /** Seen within the API's InstanceStaleAfter. */
   fresh: boolean;
 }
@@ -471,7 +470,6 @@ export interface AgentEffector {
   status: AgentEffectorStatus;
   verifiedAt?: string;
   verifiedKid?: string;
-  resyncRequested: boolean;
   instances: AgentEffectorInstance[];
   actions: AgentEffectorAction[];
   usedBy: AgentEffectorRuleAction[];
