@@ -44,6 +44,37 @@ describe('EffectTable', () => {
     });
   });
 
+  it('marks the effects whose delivery failed', () => {
+    const wrapper = mount(EffectTable, {
+      props: {
+        effects: [
+          effect,
+          {
+            ...effect,
+            id: 'e2',
+            deliveryFailed: {
+              generation: 4,
+              at: '2026-01-01T00:00:00Z',
+              reason: 'retries ran out after 24h',
+            },
+          },
+        ],
+        actions: [],
+      },
+      global: { stubs },
+    });
+    const [ok, failed] = wrapper.findAll('[data-test="effect-row"]');
+    expect(ok.find('[data-test="effect-delivery-failed"]').exists()).toBe(
+      false,
+    );
+    const tag = failed.find('[data-test="effect-delivery-failed"]');
+    expect(tag.text()).toBe('delivery failed');
+    expect(tag.attributes('title')).toContain('generation 4');
+    expect(tag.attributes('title')).toContain('retries ran out after 24h');
+    // The applied status stays visible next to the tag.
+    expect(failed.text()).toContain('applied');
+  });
+
   it('filters by state', async () => {
     const wrapper = mount(EffectTable, {
       props: { effects: [] },

@@ -89,6 +89,11 @@ describe('useEffects', () => {
           id: 'e1',
           'rule-action-id': 'a1',
           applied: { status: 'applied', refs: { message_ts: '1' } },
+          'delivery-failed': {
+            generation: 3,
+            at: '2026-01-01T00:00:00Z',
+            reason: 'agent answered 421: wrong-recipient',
+          },
           document: {
             type: 'effect.apply',
             'agent-id': 'ag',
@@ -106,6 +111,11 @@ describe('useEffects', () => {
     const effect = await getEffect('e1');
     expect(effect?.ruleActionId).toBe('a1');
     expect(effect?.applied?.refs).toEqual({ message_ts: '1' });
+    expect(effect?.deliveryFailed).toEqual({
+      generation: 3,
+      at: '2026-01-01T00:00:00Z',
+      reason: 'agent answered 421: wrong-recipient',
+    });
     expect(effect?.document?.effect?.trigger.subjects[0].document).toEqual(
       subjectDocument,
     );

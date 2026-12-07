@@ -241,6 +241,18 @@ export interface EffectSubject {
   enteredAt?: string;
 }
 
+/**
+ * A generation whose delivery failed for good: retries ran out after 24h, or the agent
+ * answered with something a retry wouldn't change (401, 421 wrong-recipient, 400, 413,
+ * 422, 431, ...); `reason` quotes it. The agent gets that generation when it next starts,
+ * or when someone re-sends it (POST /api/effects/{id}/redeliver).
+ */
+export interface EffectDeliveryFailed {
+  generation: number;
+  at: string;
+  reason: string;
+}
+
 export interface Effect {
   id: string;
   ruleId: string;
@@ -256,6 +268,7 @@ export interface Effect {
   activeSince?: string;
   lastRepeatAt?: string;
   applied?: EffectApplied;
+  deliveryFailed?: EffectDeliveryFailed;
   held: boolean;
   subjects: EffectSubject[];
   createdAt: string;

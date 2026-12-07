@@ -69,6 +69,29 @@
       <h3 class="font-semibold text-gray-900 dark:text-slate-200 mb-2">
         Applied status
       </h3>
+      <div
+        v-if="effect.deliveryFailed"
+        class="mb-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm space-y-1 dark:border-red-900/60 dark:bg-red-900/20"
+        data-test="effect-delivery-failed"
+      >
+        <p class="text-red-800 dark:text-red-300">
+          The agent didn't get generation
+          {{ effect.deliveryFailed.generation }}. It picks it up when it next
+          starts{{
+            canRedeliver
+              ? ', or Redeliver sends it now.'
+              : ', or when someone who can edit the rule redelivers it.'
+          }}
+        </p>
+        <p class="text-gray-700 dark:text-slate-300">
+          Delivery failed {{ formatAge(effect.deliveryFailed.at) }}:
+          <span
+            class="font-mono text-xs break-all"
+            data-test="effect-delivery-failed-reason"
+            >{{ effect.deliveryFailed.reason }}</span
+          >
+        </p>
+      </div>
       <p
         v-if="!effect.applied"
         class="text-sm text-gray-500 dark:text-slate-400"
@@ -288,8 +311,9 @@
 </template>
 
 <script setup lang="ts">
-// One effect: its state and generations, what the effector reported (status, message,
-// links, refs), the subjects behind it, its history and deliveries over the last 24 hours.
+// One effect: its state and generations, a generation the agent didn't get (delivery
+// failed), what the effector reported (status, message, links, refs), the subjects behind
+// it, its history and deliveries over the last 24 hours.
 // Subject labels are shown in full, including `_`-prefixed system labels. The effect
 // document is kept verbatim (EFFECT_STOP_PATHS), so it shows as the effector receives it.
 import { computed } from 'vue';

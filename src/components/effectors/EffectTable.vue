@@ -79,6 +79,14 @@
                 }}</span>
               </template>
               <span v-else class="text-xs text-gray-500">not reported</span>
+              <StatusTag
+                v-if="e.deliveryFailed"
+                status="failed"
+                label="delivery failed"
+                class="ml-1"
+                :title="`The agent didn't get generation ${e.deliveryFailed.generation}: ${e.deliveryFailed.reason}`"
+                data-test="effect-delivery-failed"
+              />
             </td>
             <td class="p-2">{{ e.subjects.length }}</td>
             <td

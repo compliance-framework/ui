@@ -125,6 +125,62 @@ describe('EffectDetail', () => {
     expect(document).not.toContain('ruleActionId');
   });
 
+  it('shows that the agent did not get a generation, with the reason verbatim', () => {
+    const at = new Date(Date.now() - 5 * 60_000).toISOString();
+    const wrapper = mount(EffectDetail, {
+      props: {
+        effect: {
+          ...effect,
+          deliveryFailed: {
+            generation: 4,
+            at,
+            reason: 'agent answered 421: wrong-recipient',
+          },
+        },
+        canRedeliver: true,
+      },
+      global: { stubs },
+    });
+    const block = wrapper.find('[data-test="effect-delivery-failed"]');
+    expect(block.exists()).toBe(true);
+    expect(block.text()).toContain("The agent didn't get generation 4.");
+    expect(block.text()).toContain('It picks it up when it next starts');
+    expect(block.text()).toContain('Redeliver sends it now');
+    expect(block.text()).toContain('5m ago');
+    expect(
+      block.find('[data-test="effect-delivery-failed-reason"]').text(),
+    ).toBe('agent answered 421: wrong-recipient');
+  });
+
+  it('names who can re-send a failed delivery when Redeliver is not offered', () => {
+    const wrapper = mount(EffectDetail, {
+      props: {
+        effect: {
+          ...effect,
+          deliveryFailed: {
+            generation: 4,
+            at: '2026-01-01T00:00:00Z',
+            reason: 'retries ran out after 24h',
+          },
+        },
+      },
+      global: { stubs },
+    });
+    const block = wrapper.find('[data-test="effect-delivery-failed"]');
+    expect(block.text()).not.toContain('Redeliver sends it now');
+    expect(block.text()).toContain('someone who can edit the rule');
+  });
+
+  it('shows no delivery failure when there is none', () => {
+    const wrapper = mount(EffectDetail, {
+      props: { effect: full, canRedeliver: true },
+      global: { stubs },
+    });
+    expect(wrapper.find('[data-test="effect-delivery-failed"]').exists()).toBe(
+      false,
+    );
+  });
+
   it('emits redeliver when allowed', async () => {
     const wrapper = mount(EffectDetail, {
       props: { effect, canRedeliver: true },
