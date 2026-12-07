@@ -7,7 +7,6 @@ import type { AgentEffector, AgentEffectorStatus } from '@/types/effectors';
 const state = vi.hoisted(() => ({
   getAgentEffector: vi.fn(),
   setBaseUrl: vi.fn(),
-  resync: vi.fn(),
   toastAdd: vi.fn(),
 }));
 
@@ -19,7 +18,6 @@ vi.mock('@/composables/effectors', async (importOriginal) => ({
   useAgentEffector: () => ({
     getAgentEffector: state.getAgentEffector,
     setBaseUrl: state.setBaseUrl,
-    resync: state.resync,
   }),
 }));
 
@@ -229,17 +227,15 @@ describe('AgentEffectorTab', () => {
     );
   });
 
-  it('resyncs', async () => {
+  // The API removed the resync route (api #640): agents fetch their effects only at
+  // startup, so there is nothing to request, even for an admin with a base URL set.
+  it('offers no resync', async () => {
     state.getAgentEffector.mockResolvedValue(view());
-    state.resync.mockResolvedValue(undefined);
     const wrapper = mountTab();
     await flushPromises();
-    await wrapper.find('[data-test="effector-resync"]').trigger('click');
-    await flushPromises();
-    expect(state.resync).toHaveBeenCalledWith('ag');
-    expect(state.toastAdd).toHaveBeenCalledWith(
-      expect.objectContaining({ summary: 'Resync requested' }),
-    );
+    expect(wrapper.find('[data-test="effector-status"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="effector-resync"]').exists()).toBe(false);
+    expect(wrapper.text()).not.toMatch(/resync/i);
   });
 
   it('is read-only without admin:manage', async () => {
@@ -249,7 +245,6 @@ describe('AgentEffectorTab', () => {
     expect(wrapper.find('[data-test="effector-base-url-form"]').exists()).toBe(
       false,
     );
-    expect(wrapper.find('[data-test="effector-resync"]').exists()).toBe(false);
     expect(wrapper.find('[data-test="effector-instances"]').exists()).toBe(
       true,
     );

@@ -15,21 +15,11 @@
     </p>
     <template v-else>
       <section class="space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <h3 class="font-semibold text-gray-900 dark:text-slate-200">
-              Webhook
-            </h3>
-            <StatusTag :status="status" data-test="effector-status" />
-          </div>
-          <SecondaryButton
-            v-if="isAdmin && effector?.baseUrl"
-            :disabled="resyncing"
-            data-test="effector-resync"
-            @click="doResync"
-          >
-            {{ resyncing ? 'Requesting...' : 'Resync' }}
-          </SecondaryButton>
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="font-semibold text-gray-900 dark:text-slate-200">
+            Webhook
+          </h3>
+          <StatusTag :status="status" data-test="effector-status" />
         </div>
         <p
           class="text-sm text-gray-600 dark:text-slate-400"
@@ -246,14 +236,13 @@
 
 <script setup lang="ts">
 // An agent's effector side: the webhook base URL and its verification status, instances
-// (fresh or stale), the effector actions it registered, the rule actions using it, and a
-// Resync button. Changes need admin:manage; reading needs agent:read.
+// (fresh or stale), the effector actions it registered, and the rule actions using it.
+// Changes need admin:manage; reading needs agent:read.
 import { computed, onMounted, ref, shallowRef, useId, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import FormInput from '@/components/forms/FormInput.vue';
 import PrimaryButton from '@/volt/PrimaryButton.vue';
-import SecondaryButton from '@/volt/SecondaryButton.vue';
 import StatusTag from './StatusTag.vue';
 import { formatAge, formatDateTime, shortId } from './format';
 import {
@@ -276,7 +265,7 @@ const STATUS_TEXT: Record<AgentEffectorStatus, string> = {
 
 const uid = `agent-effector-${useId()}`;
 const toast = useToast();
-const { getAgentEffector, setBaseUrl, resync } = useAgentEffector();
+const { getAgentEffector, setBaseUrl } = useAgentEffector();
 
 const effector = shallowRef<AgentEffector>();
 const loading = ref(true);
@@ -285,7 +274,6 @@ const notFound = ref(false);
 const baseUrl = ref('');
 const serverBaseUrlError = ref<string>();
 const saving = ref(false);
-const resyncing = ref(false);
 
 const status = computed<AgentEffectorStatus>(
   () => effector.value?.status ?? 'not-set',
@@ -359,29 +347,6 @@ async function saveBaseUrl() {
       errorMessage(error, 'Failed to save the base URL.');
   } finally {
     saving.value = false;
-  }
-}
-
-async function doResync() {
-  resyncing.value = true;
-  try {
-    await resync(props.agentId);
-    toast.add({
-      severity: 'success',
-      summary: 'Resync requested',
-      detail: 'The agent resyncs all its effects on its next heartbeat.',
-      life: 3000,
-    });
-    await load();
-  } catch (error) {
-    toast.add({
-      severity: 'error',
-      summary: 'Resync failed',
-      detail: errorMessage(error, 'Failed to request a resync.'),
-      life: 4000,
-    });
-  } finally {
-    resyncing.value = false;
   }
 }
 </script>

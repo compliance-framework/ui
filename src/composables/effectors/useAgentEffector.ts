@@ -8,7 +8,6 @@ import { statusOf } from './errors';
 // Every call to the agent effector routes lives here, so their shapes are easy to adjust:
 //   GET  /api/admin/agents/{id}/effector          → AgentEffector
 //   PUT  /api/admin/agents/{id}/effector          {base-url}; resets to pending-verify
-//   POST /api/admin/agents/{id}/effector/resync   → 202
 //   DELETE /api/admin/agents/{id}                 → 409 {errors: {body, rules}} while rules use it
 //   DELETE /api/admin/agents/{id}?confirm=delete-rules
 
@@ -18,7 +17,6 @@ export type AgentDeleteResult =
 export function useAgentEffector() {
   const getReq = useEffectorRequest<AgentEffector>('GET');
   const putReq = useEffectorRequest<AgentEffector>('PUT');
-  const resyncReq = useEffectorRequest<unknown>('POST');
   const deleteReq = useEffectorRequest<void>('DELETE');
 
   /**
@@ -42,12 +40,6 @@ export function useAgentEffector() {
   ): Promise<AgentEffector | undefined> {
     return putReq.run(`/api/admin/agents/${agentId}/effector`, {
       data: { baseUrl },
-    });
-  }
-
-  async function resync(agentId: string): Promise<void> {
-    await resyncReq.run(`/api/admin/agents/${agentId}/effector/resync`, {
-      data: {},
     });
   }
 
@@ -78,11 +70,9 @@ export function useAgentEffector() {
   return {
     getAgentEffector,
     setBaseUrl,
-    resync,
     deleteAgent,
     isLoading: getReq.isLoading,
     isSaving: putReq.isLoading,
-    isResyncing: resyncReq.isLoading,
   };
 }
 
