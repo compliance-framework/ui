@@ -5,6 +5,15 @@ import type { Control, SystemComponent } from '@/oscal';
 // SSP creates from its scope.
 export type FilterOrigin = 'manual' | 'scope-policy';
 
+// A saved filter's public compliance badge. The API renders it at
+// /api/public/badges/{slug}.svg while `enabled` is true; `enabled` needs a slug. A slug
+// stays reserved while the badge is disabled.
+export interface FilterBadge {
+  enabled: boolean;
+  label: string;
+  slug: string | null;
+}
+
 export interface Dashboard {
   id?: string;
   uuid?: string;
@@ -17,6 +26,9 @@ export interface Dashboard {
   scopeBase?: Filter | null;
   // Absent from APIs older than scope-following filters.
   origin?: FilterOrigin;
+  // Absent from APIs older than filter badges. On update, a supplied badge replaces the
+  // stored settings (omitted fields take the defaults); omitted keeps them.
+  badge?: FilterBadge;
   controls: Control[];
   components: SystemComponent[];
 }

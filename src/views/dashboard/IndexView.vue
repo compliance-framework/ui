@@ -143,6 +143,23 @@
             >
               {{ dashboard.name }}
               <FilterOriginBadges :filter="dashboard" class="ml-2" />
+              <button
+                v-if="dashboard.badge?.enabled"
+                type="button"
+                aria-haspopup="dialog"
+                class="ml-2 rounded-md align-middle focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:focus-visible:ring-sky-400"
+                v-tooltip.top="
+                  `Published at ${publicBadgePath(dashboard.badge.slug ?? '')}`
+                "
+                :data-testid="`badge-published-${dashboardKey(dashboard)}`"
+                @click.stop="openEmbed(dashboard)"
+              >
+                <Badge
+                  value="Public badge"
+                  severity="success"
+                  class="cursor-pointer"
+                />
+              </button>
             </td>
             <td class="px-6 py-4 text-sm text-gray-500 dark:text-slate-400">
               {{ scopeLabel(dashboard) }}
@@ -247,12 +264,15 @@
   <FilterEditModal
     v-model:visible="showEditModal"
     :dashboard="editingDashboard"
-    @saved="refreshDashboards()"
+    @saved="onFilterSaved"
   />
+
+  <FilterBadgeEmbedDialog v-model:visible="showEmbed" :filter="embedFilter" />
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import PageHeader from '@/components/PageHeader.vue';
 import PageSubHeader from '@/components/PageSubHeader.vue';
 import type { Dashboard } from '@/stores/filters.ts';
@@ -260,16 +280,19 @@ import type { SystemSecurityPlan } from '@/oscal';
 import DashboardChart from '@/views/dashboard/DashboardChart.vue';
 import FilterEditModal from '@/views/dashboard/partials/FilterEditModal.vue';
 import FilterOriginBadges from '@/components/filters/FilterOriginBadges.vue';
+import FilterBadgeEmbedDialog from '@/components/filters/FilterBadgeEmbedDialog.vue';
 import { useConfirm } from 'primevue/useconfirm';
 import { useToast } from 'primevue/usetoast';
 import PrimaryButton from '@/volt/PrimaryButton.vue';
 import SecondaryButton from '@/volt/SecondaryButton.vue';
 import Chip from '@/volt/Chip.vue';
+import Badge from '@/volt/Badge.vue';
 import Message from '@/volt/Message.vue';
 import Select from '@/volt/Select.vue';
 import { useDataApi } from '@/composables/axios';
 import { usePermissions } from '@/composables/usePermissions';
 import { RESOURCES, ACTIONS } from '@/constants/permissions';
+import { badgeNewlyPublished, publicBadgePath } from '@/utils/filter-badge';
 
 const { can, permissionTooltip } = usePermissions();
 
@@ -413,9 +436,64 @@ function openEdit(dashboard: Dashboard) {
   showEditModal.value = true;
 }
 
+// The embed (public URL and Markdown) of a published badge, opened from its tag, after
+// an edit publishes it, or after creating a filter with a published badge.
+const showEmbed = ref(false);
+const embedFilter = ref<Dashboard | null>(null);
+
+function openEmbed(dashboard: Dashboard) {
+  embedFilter.value = dashboard;
+  showEmbed.value = true;
+}
+
+async function onFilterSaved() {
+  const before = editingDashboard.value;
+  const response = await refreshDashboards();
+  const list = response?.data.value?.data ?? dashboards.value ?? [];
+  const after = before?.id
+    ? list.find((dashboard) => dashboard.id === before.id)
+    : undefined;
+  if (after && badgeNewlyPublished(before?.badge, after.badge)) {
+    openEmbed(after);
+  }
+}
+
+// The create page sends `?badge=<id>` for a filter it created with a published badge:
+// open that filter's embed once the list has loaded, and drop the query so a reload
+// does not open it again.
+const route = useRoute();
+const router = useRouter();
+let embedOnLoad =
+  typeof route.query['badge'] === 'string' ? route.query['badge'] : null;
+if (embedOnLoad !== null) {
+  const query = { ...route.query };
+  delete query['badge'];
+  router.replace({ query });
+}
+watch(
+  dashboards,
+  (list) => {
+    if (embedOnLoad === null || !list) return;
+    const created = list.find((dashboard) => dashboard.id === embedOnLoad);
+    embedOnLoad = null;
+    if (created?.badge?.enabled && created.badge.slug) openEmbed(created);
+  },
+  { immediate: true },
+);
+
+function deleteMessage(dashboard: Dashboard): string {
+  const message = `Are you sure you want to delete the ${dashboard.name} filter ?`;
+  const badge = dashboard.badge;
+  if (!badge?.enabled || !badge.slug) return message;
+  return (
+    `${message} Its public badge at ${publicBadgePath(badge.slug)} will stop ` +
+    'working, and its slug will be released.'
+  );
+}
+
 function deleteDashboard(dashboard: Dashboard) {
   confirm.require({
-    message: `Are you sure you want to delete the ${dashboard.name} filter ?`,
+    message: deleteMessage(dashboard),
     header: 'Delete Filter',
     rejectProps: {
       label: 'Cancel',

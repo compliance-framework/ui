@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { shallowRef } from 'vue';
 import type { Dashboard } from '@/stores/filters';
@@ -12,6 +12,13 @@ const mocks = vi.hoisted(() => ({
   toastAdd: vi.fn(),
   refreshDashboards: vi.fn(),
   deleteDashboard: vi.fn(),
+  query: {} as Record<string, string>,
+  replace: vi.fn(),
+}));
+
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ query: mocks.query }),
+  useRouter: () => ({ replace: mocks.replace }),
 }));
 
 vi.mock('@/composables/usePermissions', () => ({
@@ -52,8 +59,18 @@ vi.mock('@/views/dashboard/partials/FilterEditModal.vue', () => ({
   default: {
     name: 'FilterEditModal',
     props: ['visible', 'dashboard'],
+    emits: ['saved', 'update:visible'],
     template:
       '<div v-if="visible" class="edit-modal">{{ dashboard?.name }}</div>',
+  },
+}));
+
+vi.mock('@/components/filters/FilterBadgeEmbedDialog.vue', () => ({
+  default: {
+    name: 'FilterBadgeEmbedDialog',
+    props: ['visible', 'filter'],
+    template:
+      '<div v-if="visible" class="embed-dialog">{{ filter?.badge?.slug }}</div>',
   },
 }));
 
@@ -134,6 +151,7 @@ describe('Dashboard IndexView (Filters table)', () => {
     vi.clearAllMocks();
     dashboards.value = [];
     systemSecurityPlans.value = [];
+    mocks.query = {};
   });
 
   it('renders a row per filter with its scope label', () => {
@@ -150,6 +168,32 @@ describe('Dashboard IndexView (Filters table)', () => {
     expect(globalRow.text()).toContain('Global filter');
     expect(globalRow.text()).toContain('Global');
     expect(scopedRow.text()).toContain('Payments SSP');
+  });
+
+  it('marks filters whose badge is published', () => {
+    dashboards.value = [
+      {
+        ...makeDashboard('Published'),
+        badge: { enabled: true, label: 'compliance', slug: 'published' },
+      },
+      {
+        ...makeDashboard('Reserved'),
+        badge: { enabled: false, label: 'compliance', slug: 'reserved' },
+      },
+      makeDashboard('Older API'),
+    ];
+
+    const wrapper = mountView();
+
+    expect(
+      wrapper.find('[data-testid="badge-published-Published"]').exists(),
+    ).toBe(true);
+    expect(
+      wrapper.find('[data-testid="badge-published-Reserved"]').exists(),
+    ).toBe(false);
+    expect(
+      wrapper.find('[data-testid="badge-published-Older API"]').exists(),
+    ).toBe(false);
   });
 
   it('shows the empty-state message when there are no filters', () => {
@@ -399,5 +443,139 @@ describe('Dashboard IndexView (Filters table)', () => {
 
     expect(mocks.confirmRequire).toHaveBeenCalledOnce();
     expect(mocks.confirmRequire.mock.calls[0][0].header).toBe('Delete Filter');
+  });
+
+  it('warns that deleting a filter with a published badge breaks its URL', async () => {
+    dashboards.value = [
+      {
+        ...makeDashboard('Payments'),
+        badge: { enabled: true, label: 'compliance', slug: 'payments' },
+      },
+    ];
+    const wrapper = mountView();
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Delete')!
+      .trigger('click');
+
+    const message = mocks.confirmRequire.mock.calls[0][0].message;
+    expect(message).toContain('delete the Payments filter');
+    expect(message).toContain(
+      'Its public badge at /api/public/badges/payments.svg will stop working',
+    );
+    expect(message).toContain('its slug will be released');
+  });
+
+  it('does not mention a badge when deleting a filter whose badge is not published', async () => {
+    dashboards.value = [
+      {
+        ...makeDashboard('Reserved'),
+        badge: { enabled: false, label: 'compliance', slug: 'reserved' },
+      },
+    ];
+    const wrapper = mountView();
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Delete')!
+      .trigger('click');
+
+    expect(mocks.confirmRequire.mock.calls[0][0].message).toBe(
+      'Are you sure you want to delete the Reserved filter ?',
+    );
+  });
+
+  describe('badge embed dialog', () => {
+    function published(name: string, slug = name.toLowerCase()): Dashboard {
+      return {
+        ...makeDashboard(name),
+        badge: { enabled: true, label: 'compliance', slug },
+      };
+    }
+
+    // The edit modal saved: the list is fetched again, with `after` as the filter.
+    async function saveEdit(
+      wrapper: ReturnType<typeof mountView>,
+      after: Dashboard,
+    ) {
+      mocks.refreshDashboards.mockImplementation(async () => {
+        dashboards.value = [after];
+        return { data: { value: { data: [after] } } };
+      });
+      await wrapper
+        .findAll('button')
+        .find((b) => b.text() === 'Edit')!
+        .trigger('click');
+      wrapper.findComponent({ name: 'FilterEditModal' }).vm.$emit('saved');
+      await flushPromises();
+    }
+
+    it('opens from the Public badge tag, without toggling the row', async () => {
+      dashboards.value = [published('Payments')];
+      const wrapper = mountView();
+      expect(wrapper.find('.embed-dialog').exists()).toBe(false);
+
+      const tag = wrapper.find('[data-testid="badge-published-Payments"]');
+      expect(tag.element.tagName).toBe('BUTTON');
+      expect(tag.attributes('type')).toBe('button');
+      expect(tag.text()).toBe('Public badge');
+      await tag.trigger('click');
+
+      expect(wrapper.find('.embed-dialog').text()).toBe('payments');
+      expect(
+        wrapper.find('[data-testid="filter-chart-Payments"]').exists(),
+      ).toBe(false);
+    });
+
+    it('opens after an edit publishes the badge', async () => {
+      dashboards.value = [makeDashboard('Payments')];
+      const wrapper = mountView();
+
+      await saveEdit(wrapper, published('Payments'));
+
+      expect(mocks.refreshDashboards).toHaveBeenCalledOnce();
+      expect(wrapper.find('.embed-dialog').text()).toBe('payments');
+    });
+
+    it('opens after an edit changes the slug of a published badge', async () => {
+      dashboards.value = [published('Payments')];
+      const wrapper = mountView();
+
+      await saveEdit(wrapper, published('Payments', 'payments-eu'));
+
+      expect(wrapper.find('.embed-dialog').text()).toBe('payments-eu');
+    });
+
+    it('stays closed after an edit that leaves the published badge alone', async () => {
+      dashboards.value = [published('Payments')];
+      const wrapper = mountView();
+
+      await saveEdit(wrapper, { ...published('Payments'), name: 'Payments' });
+
+      expect(mocks.refreshDashboards).toHaveBeenCalledOnce();
+      expect(wrapper.find('.embed-dialog').exists()).toBe(false);
+    });
+
+    it('opens for the filter the create page names, and drops the query', async () => {
+      mocks.query = { badge: 'Payments', other: 'x' };
+      dashboards.value = [makeDashboard('Billing'), published('Payments')];
+      const wrapper = mountView();
+      await flushPromises();
+
+      expect(mocks.replace).toHaveBeenCalledWith({ query: { other: 'x' } });
+      expect(wrapper.find('.embed-dialog').text()).toBe('payments');
+    });
+
+    it('waits for the list before opening for the created filter', async () => {
+      mocks.query = { badge: 'Payments' };
+      dashboards.value = undefined as unknown as Dashboard[];
+      const wrapper = mountView();
+      expect(wrapper.find('.embed-dialog').exists()).toBe(false);
+
+      dashboards.value = [published('Payments')];
+      await flushPromises();
+      expect(wrapper.find('.embed-dialog').text()).toBe('payments');
+    });
   });
 });

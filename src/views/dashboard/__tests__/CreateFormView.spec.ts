@@ -1,11 +1,17 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AxiosError, type AxiosResponse } from 'axios';
 import CreateFormView from '../CreateFormView.vue';
 
 const state = vi.hoisted(() => ({
   query: {} as Record<string, string>,
   push: vi.fn(),
   execute: vi.fn(),
+  toastAdd: vi.fn(),
+}));
+
+vi.mock('primevue/usetoast', () => ({
+  useToast: () => ({ add: state.toastAdd }),
 }));
 
 vi.mock('vue-router', () => ({
@@ -49,7 +55,7 @@ describe('CreateFormView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.query = {};
-    state.execute.mockResolvedValue({});
+    state.execute.mockResolvedValue({ data: { value: undefined } });
   });
 
   it('pre-selects the SSP given in the URL and returns to the scoped evidence page', async () => {
@@ -79,4 +85,82 @@ describe('CreateFormView', () => {
       expect.objectContaining({ name: 'evidence:index' }),
     );
   });
+
+  it('opens the new filter on the filters list when its badge is published', async () => {
+    state.execute.mockResolvedValue({
+      data: { value: { data: { ...payload, id: 'new-filter' } } },
+    });
+    const wrapper = mountView();
+
+    wrapper.findComponent({ name: 'FilterForm' }).vm.$emit('submit', {
+      ...payload,
+      badge: { enabled: true, label: 'compliance', slug: 'payments' },
+    });
+    await flushPromises();
+
+    expect(state.push).toHaveBeenCalledWith({
+      name: 'dashboards',
+      query: { badge: 'new-filter' },
+    });
+  });
+
+  it('keeps the evidence redirect for an unpublished badge', async () => {
+    state.execute.mockResolvedValue({
+      data: { value: { data: { ...payload, id: 'new-filter' } } },
+    });
+    const wrapper = mountView();
+
+    wrapper.findComponent({ name: 'FilterForm' }).vm.$emit('submit', {
+      ...payload,
+      sspId: null,
+      badge: { enabled: false, label: 'soc 2', slug: 'payments' },
+    });
+    await flushPromises();
+
+    expect(state.push).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'evidence:index' }),
+    );
+  });
+
+  it("shows the API's reason when the create is rejected", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    state.execute.mockRejectedValue(
+      apiError(409, 'badge slug "payments" is already in use'),
+    );
+    const wrapper = mountView();
+
+    wrapper.findComponent({ name: 'FilterForm' }).vm.$emit('submit', payload);
+    await flushPromises();
+
+    expect(state.push).not.toHaveBeenCalled();
+    expect(state.toastAdd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        severity: 'error',
+        summary: 'Failed to create filter',
+        detail: 'badge slug "payments" is already in use',
+      }),
+    );
+  });
+
+  it('adds no toast of its own on a 403', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    state.execute.mockRejectedValue(apiError(403, 'forbidden'));
+    const wrapper = mountView();
+
+    wrapper.findComponent({ name: 'FilterForm' }).vm.$emit('submit', payload);
+    await flushPromises();
+
+    expect(state.push).not.toHaveBeenCalled();
+    expect(state.toastAdd).not.toHaveBeenCalled();
+  });
 });
+
+function apiError(status: number, body: string): AxiosError {
+  return new AxiosError('Request failed', 'ERR_BAD_REQUEST', undefined, null, {
+    status,
+    statusText: '',
+    headers: {},
+    config: {},
+    data: { errors: { body } },
+  } as AxiosResponse);
+}
