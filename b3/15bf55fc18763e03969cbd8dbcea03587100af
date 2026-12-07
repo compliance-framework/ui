@@ -1,0 +1,5 @@
+lisa-design:
+- Resync is removed outright (button, composable call, copy), not hidden: api #640 deleted the route and the heartbeat resync, so agents fetch effects only at startup.
+- stopPaths.ts is unchanged: EFFECT_STOP_PATHS keeps only data.document and data.applied.refs verbatim, so delivery-failed camelCases to deliveryFailed on GET one effect and redeliver; effects.spec.ts pins this through the apiMock that applies the composable's stop paths.
+- The delivery-failed copy depends on canRedeliver: with the button it says "Redeliver sends it now", without it names someone who can edit the rule, so readers without rule:update aren't pointed at a button they don't have. The Redeliver label and its rule:update gate are unchanged.
+- The table reuses StatusTag (status failed, label "delivery failed") next to the applied status, with generation and reason in its title, rather than a new tag style.
