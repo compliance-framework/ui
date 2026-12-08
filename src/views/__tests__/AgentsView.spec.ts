@@ -147,6 +147,21 @@ vi.mock('@/components/agents/config/AgentConfigTab.vue', () => ({
   },
 }));
 
+vi.mock('@/components/effectors/AgentEffectorTab.vue', () => ({
+  __esModule: true,
+  default: {
+    name: 'AgentEffectorTab',
+    props: ['agentId', 'isAdmin'],
+    template:
+      '<div data-test="effector-tab">{{ agentId }} {{ isAdmin ? "admin" : "viewer" }}</div>',
+  },
+}));
+
+const mockDeleteAgent = vi.hoisted(() => vi.fn());
+vi.mock('@/composables/effectors', () => ({
+  useAgentEffector: () => ({ deleteAgent: mockDeleteAgent }),
+}));
+
 const toastAdd = vi.fn();
 const confirmRequire = vi.fn();
 const clipboardWriteText = vi.fn().mockResolvedValue(undefined);
@@ -608,6 +623,7 @@ describe('AgentsView', () => {
   });
 
   it('deletes an agent and refreshes the list', async () => {
+    mockDeleteAgent.mockResolvedValue({ deleted: true });
     const wrapper = mountView();
     await flushPromises();
 
@@ -617,8 +633,57 @@ describe('AgentsView', () => {
     await confirmRequire.mock.calls[0][0].accept();
     await flushPromises();
 
-    expect(mockDeleteRequest).toHaveBeenCalledWith('/api/admin/agents/agent-1');
+    expect(mockDeleteAgent).toHaveBeenCalledWith('agent-1', false);
     expect(mockLoadAgents).toHaveBeenCalled();
+  });
+
+  it('lists the rules that would be deleted and retries with confirm (409)', async () => {
+    mockDeleteAgent
+      .mockResolvedValueOnce({
+        deleted: false,
+        rules: [
+          { id: 'r1', name: 'Payments alerts' },
+          { id: 'r2', name: 'Branch baseline' },
+        ],
+      })
+      .mockResolvedValueOnce({ deleted: true });
+    const wrapper = mountView();
+    await flushPromises();
+
+    await findButtonByText(wrapper, 'Delete')!.trigger('click');
+    await confirmRequire.mock.calls[0][0].accept();
+    await flushPromises();
+
+    expect(confirmRequire).toHaveBeenCalledTimes(2);
+    const second = confirmRequire.mock.calls[1][0];
+    expect(second.message).toContain('used by 2 rule(s)');
+    expect(second.message).toContain('"Payments alerts", "Branch baseline"');
+    expect(second.acceptProps.label).toBe('Delete agent and rules');
+    expect(mockLoadAgents).not.toHaveBeenCalled();
+
+    await second.accept();
+    await flushPromises();
+    expect(mockDeleteAgent).toHaveBeenLastCalledWith('agent-1', true);
+    expect(mockLoadAgents).toHaveBeenCalled();
+  });
+
+  it('shows the Effector tab with agent:read', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await findButtonByText(wrapper, 'Effector')!.trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-test="effector-tab"]').text()).toBe(
+      'agent-1 admin',
+    );
+
+    perms.map = { agent: ['read'] };
+    const viewer = mountView();
+    await flushPromises();
+    await findButtonByText(viewer, 'Effector')!.trigger('click');
+    await flushPromises();
+    expect(viewer.find('[data-test="effector-tab"]').text()).toBe(
+      'agent-1 viewer',
+    );
   });
 
   it('shows the empty state when there are no agents', async () => {

@@ -38,7 +38,11 @@ import {
 import { bracketMatching, indentOnInput } from '@codemirror/language';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
 import { lintGutter, lintKeymap, setDiagnostics } from '@codemirror/lint';
-import { languageExtension, type EditorLanguage } from './languages';
+import {
+  languageExtension,
+  type EditorLanguage,
+  type LanguageOptions,
+} from './languages';
 import {
   editorTheme,
   isDarkMode,
@@ -51,6 +55,8 @@ const props = withDefaults(
   defineProps<{
     modelValue: string;
     language: EditorLanguage;
+    /** Language-specific settings, e.g. CEL completion declarations. */
+    languageOptions?: LanguageOptions;
     readonly?: boolean;
     diagnostics?: EditorDiagnostic[];
     minHeight?: string;
@@ -60,6 +66,7 @@ const props = withDefaults(
   }>(),
   {
     readonly: false,
+    languageOptions: () => ({}),
     diagnostics: () => [],
     minHeight: '120px',
     maxHeight: '480px',
@@ -129,7 +136,9 @@ onMounted(() => {
         ...lintKeymap,
         indentWithTab,
       ]),
-      languageConf.of(languageExtension(props.language)),
+      languageConf.of(
+        languageExtension(props.language, true, props.languageOptions),
+      ),
       readonlyConf.of(readonlyExt(props.readonly)),
       themeConf.of(editorTheme(isDarkMode())),
       labelConf.of(labelExt(props.label, props.readonly)),
@@ -173,10 +182,10 @@ watch(
 );
 
 watch(
-  () => props.language,
-  (lang) => {
+  () => [props.language, props.languageOptions] as const,
+  ([lang, options]) => {
     view.value?.dispatch({
-      effects: languageConf.reconfigure(languageExtension(lang)),
+      effects: languageConf.reconfigure(languageExtension(lang, true, options)),
     });
   },
 );

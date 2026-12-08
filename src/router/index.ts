@@ -472,6 +472,53 @@ const authenticatedRoutes = [
       permission: { resource: RESOURCES.AGENT, action: ACTIONS.READ },
     },
   },
+  // Effector rules (effectors phase 1). Flat sibling routes: the nav's path-prefix match
+  // keeps "Rules" highlighted on the detail, edit and effect pages.
+  {
+    path: '/admin/rules',
+    name: 'admin-rules',
+    component: () => import('../views/admin/RulesView.vue'),
+    meta: {
+      requiresAuth: true,
+      permission: { resource: RESOURCES.RULE, action: ACTIONS.READ },
+    },
+  },
+  {
+    path: '/admin/rules/new',
+    name: 'admin-rule-create',
+    component: () => import('../views/admin/RuleEditView.vue'),
+    meta: {
+      requiresAuth: true,
+      permission: { resource: RESOURCES.RULE, action: ACTIONS.CREATE },
+    },
+  },
+  {
+    path: '/admin/rules/:id',
+    name: 'admin-rule-detail',
+    component: () => import('../views/admin/RuleDetailView.vue'),
+    meta: {
+      requiresAuth: true,
+      permission: { resource: RESOURCES.RULE, action: ACTIONS.READ },
+    },
+  },
+  {
+    path: '/admin/rules/:id/edit',
+    name: 'admin-rule-edit',
+    component: () => import('../views/admin/RuleEditView.vue'),
+    meta: {
+      requiresAuth: true,
+      permission: { resource: RESOURCES.RULE, action: ACTIONS.UPDATE },
+    },
+  },
+  {
+    path: '/admin/rules/:id/effects/:effectId',
+    name: 'admin-rule-effect',
+    component: () => import('../views/admin/EffectDetailView.vue'),
+    meta: {
+      requiresAuth: true,
+      permission: { resource: RESOURCES.RULE, action: ACTIONS.READ },
+    },
+  },
   {
     path: '/admin/notifications',
     name: 'admin-notifications',
