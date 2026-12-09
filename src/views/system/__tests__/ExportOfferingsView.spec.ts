@@ -19,7 +19,6 @@ vi.mock('vue-router', () => ({
 }));
 
 const stubs = {
-  Message: { template: '<div><slot /></div>' },
   // Both hosts must render the SAME panel — the extraction exists so the System tab and the
   // SSP-editor route can't fork behaviour the way the two StatementByComponent copies did.
   ExportOfferingsPanel: {
@@ -40,11 +39,11 @@ describe('Export Offerings hosts', () => {
     ).toBe('selected-ssp');
   });
 
-  it('tells the user to select an SSP when none is selected', () => {
+  it('renders nothing itself when no SSP is selected', () => {
     systemStoreState.system.securityPlan = null;
     const wrapper = mount(SystemExportOfferingsView, { global: { stubs } });
     expect(wrapper.find('[data-testid="panel"]').exists()).toBe(false);
-    expect(wrapper.text()).toContain('System Security Plan not selected');
+    expect(wrapper.text()).toBe('');
   });
 
   it('renders the same panel against the route SSP on the SSP-editor route', () => {
