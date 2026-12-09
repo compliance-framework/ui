@@ -10,6 +10,11 @@ const mockAxios = {
   put: vi.fn(),
 };
 
+const mockToastAdd = vi.fn();
+vi.mock('primevue/usetoast', () => ({
+  useToast: () => ({ add: mockToastAdd }),
+}));
+
 vi.mock('@/composables/axios', () => ({
   useAuthenticatedInstance: () => mockAxios,
 }));
@@ -171,8 +176,6 @@ describe('PreferencesView', () => {
       expect(wrapper.vm.taskAvailableAlertChannels).toEqual([]);
       expect(wrapper.vm.taskDailyDigestAlertChannels).toEqual([]);
       expect(wrapper.vm.riskNotificationsAlertChannels).toEqual([]);
-      expect(wrapper.vm.updateError).toBeNull();
-      expect(wrapper.vm.updateSuccess).toBe(false);
     });
   });
 
@@ -180,29 +183,7 @@ describe('PreferencesView', () => {
     it('has error state variables', () => {
       wrapper = mountPreferencesView();
 
-      expect(wrapper.vm.updateError).toBeNull();
       expect(wrapper.vm.loadError).toBeNull();
-    });
-  });
-
-  describe('Timeout Cleanup', () => {
-    it('has timeout ref for cleanup', () => {
-      wrapper = mountPreferencesView();
-
-      expect(wrapper.vm.successTimeoutId).toBeDefined();
-    });
-
-    it('cleans up timeout on unmount', () => {
-      wrapper = mountPreferencesView();
-
-      // Set a timeout
-      wrapper.vm.successTimeoutId = window.setTimeout(() => {}, 1000);
-
-      // Unmount
-      wrapper.unmount();
-
-      // Should not throw error
-      expect(wrapper.vm.successTimeoutId).toBeDefined();
     });
   });
 
@@ -540,7 +521,38 @@ describe('PreferencesView', () => {
           },
         },
       );
-      expect(wrapper.vm.updateSuccess).toBe(true);
+      expect(mockToastAdd).toHaveBeenCalledWith(
+        expect.objectContaining({ severity: 'success' }),
+      );
+    });
+
+    it('shows an error toast and reverts the selection when saving fails', async () => {
+      wrapper = mountPreferencesView();
+
+      await Promise.resolve();
+      await nextTick();
+      await emitSlackStatus(wrapper, {
+        loading: false,
+        configured: true,
+        linked: true,
+      });
+
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+      mockAxios.put.mockRejectedValueOnce(new Error('boom'));
+      wrapper.vm.evidenceDigestAlertChannels = ['email', 'slack'];
+
+      await wrapper.vm.updateNotificationPreferences();
+
+      expect(mockToastAdd).toHaveBeenCalledWith(
+        expect.objectContaining({ severity: 'error' }),
+      );
+      expect(mockToastAdd).not.toHaveBeenCalledWith(
+        expect.objectContaining({ severity: 'success' }),
+      );
+      expect(wrapper.vm.evidenceDigestAlertChannels).toEqual([]);
+      consoleError.mockRestore();
     });
 
     it('saves task available channel selection in notifications.task_available', async () => {
