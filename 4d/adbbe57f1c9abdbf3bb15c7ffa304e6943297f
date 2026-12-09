@@ -4,3 +4,8 @@ lisa-addressed:
   RulePreview.run snapshots the input; a result for edited input is reset and not emitted; a non-422 failure emits nothing.
   onPreviewErrors keeps the last save's 409 keys (saveOnlyKeys) the preview cannot report; edits still clear them.
 - open question 5 decided (commit 4dadbbe5): RuleActionDialog confirms (shared confirm, "Discard action changes?") before Escape or × closes a changed draft; unchanged closes directly; Cancel discards directly.
+
+lisa-design:
+- RuleActionDialog: Escape is handled on the dialog root (closeOnEscape=false) and, like ×, goes through requestClose: confirm when the draft differs (JSON) from what it opened with. PrimeVue's own Escape listener is on the document and would also fire on the confirm's Escape. Cancel is an explicit discard and closes directly.
+- RulePreview emits `field-errors` only for a validation result (success or 422) for the input still on the page; a non-422 failure or a result for edited input emits nothing.
+- A save's 409 field errors (duplicate name) survive previews (saveOnlyKeys); 422 save errors are replaced by the preview's, which validates the same fields.
