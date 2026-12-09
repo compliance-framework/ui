@@ -14,6 +14,7 @@ export {
   errorMessage,
   scopedFieldErrors,
   withoutFieldErrors,
+  withoutActionErrors,
   statusOf,
   type FieldErrors,
 } from './errors';

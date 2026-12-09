@@ -18,7 +18,9 @@ export interface SentRequest {
   stopPaths?: readonly string[];
 }
 
-type Responder = (req: SentRequest) => { status?: number; body: unknown };
+type Response = { status?: number; body: unknown };
+// A promise holds the response back (a request still in flight).
+type Responder = (req: SentRequest) => Response | Promise<Response>;
 
 export const sent: SentRequest[] = [];
 let responder: Responder = () => ({ body: { data: null } });
@@ -67,7 +69,7 @@ export function useDataApi<T>(
       stopPaths: merged.camelcaseStopPaths,
     };
     sent.push(req);
-    const res = responder(req);
+    const res = await responder(req);
     const status = res.status ?? 200;
     if (status >= 400) {
       const err = new AxiosError('Request failed', String(status));

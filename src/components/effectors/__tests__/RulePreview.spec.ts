@@ -160,6 +160,43 @@ describe('RulePreview', () => {
     expect(wrapper.find('[data-test="preview-message"]').text()).toContain(
       'needs read',
     );
+    // Not a validation result: the parent keeps its field errors.
+    expect(wrapper.emitted('field-errors')).toBeUndefined();
+  });
+
+  it('drops a result that comes back after the effect was edited', async () => {
+    let answer!: (res: { status: number; body: unknown }) => void;
+    respondWith(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const current = ref(input);
+    const wrapper = mount(RulePreview, {
+      props: { input: () => current.value },
+    });
+    await wrapper.find('[data-test="preview-run"]').trigger('click');
+    // The user fixes `when` while the preview of the old one runs.
+    current.value = {
+      ...input,
+      trigger: { ...input.trigger, when: 'subject.status == "ok"' },
+    };
+    await nextTick();
+    answer({
+      status: 422,
+      body: { errors: { 'trigger.when': 'line 1, col 9: undefined field' } },
+    });
+    await flushPromises();
+    expect(wrapper.emitted('field-errors')).toBeUndefined();
+    expect(wrapper.find('[data-test="preview-invalid"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="preview-summary"]').exists()).toBe(false);
+    // A preview of the input as it is now reports again.
+    respondWith(() => ({ body }));
+    await wrapper.find('[data-test="preview-run"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.emitted('field-errors')?.at(-1)).toEqual([{}]);
+    expect(wrapper.find('[data-test="preview-summary"]').exists()).toBe(true);
   });
 
   it('clears its results when the effect changes', async () => {

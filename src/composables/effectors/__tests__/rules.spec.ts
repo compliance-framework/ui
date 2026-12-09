@@ -8,6 +8,7 @@ import {
   fieldErrorsOf,
   scopedFieldErrors,
   errorMessage,
+  withoutActionErrors,
   withoutFieldErrors,
 } from '../errors';
 import { resetApiMock, respondWith, sent } from './apiMock';
@@ -388,5 +389,28 @@ describe('errors', () => {
       'trigger.when': 'y',
     });
     expect(withoutFieldErrors(errors, ['trigger.for'])).toBe(errors);
+  });
+
+  it("drops a removed action's errors and moves the later actions' up a row", () => {
+    expect(
+      withoutActionErrors(
+        {
+          name: 'x',
+          actions: 'at least one',
+          'actions[0].delay': 'a',
+          'actions[1].target.identity': 'b',
+          'actions[1]': 'c',
+          'actions[2].params.channel': 'd',
+          'actions[12].delay': 'e',
+        },
+        1,
+      ),
+    ).toEqual({
+      name: 'x',
+      actions: 'at least one',
+      'actions[0].delay': 'a',
+      'actions[1].params.channel': 'd',
+      'actions[11].delay': 'e',
+    });
   });
 });

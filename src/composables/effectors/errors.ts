@@ -75,3 +75,28 @@ export function scopedFieldErrors(
       .map(([k, v]) => [k.slice(prefix.length), v]),
   );
 }
+
+const ACTION_KEY = /^actions\[(\d+)\](.*)$/;
+
+/**
+ * `errors` after action `removed` is taken out of the list: its own `actions[removed]…`
+ * errors go, and those of the actions after it move up a row (`actions[2].x` becomes
+ * `actions[1].x`), so each stays on its action. Other keys are kept.
+ */
+export function withoutActionErrors(
+  errors: FieldErrors,
+  removed: number,
+): FieldErrors {
+  const next: FieldErrors = {};
+  for (const [key, msg] of Object.entries(errors)) {
+    const m = ACTION_KEY.exec(key);
+    if (!m) {
+      next[key] = msg;
+      continue;
+    }
+    const i = Number(m[1]);
+    if (i < removed) next[key] = msg;
+    else if (i > removed) next[`actions[${i - 1}]${m[2]}`] = msg;
+  }
+  return next;
+}

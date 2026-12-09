@@ -360,6 +360,52 @@ describe('RuleEditView (create)', () => {
     );
   });
 
+  it("keeps a save's duplicate-name error through a preview, which cannot report it", async () => {
+    const conflict = unprocessable({ name: 'an effect named x exists' });
+    conflict.response!.status = 409;
+    state.createRule.mockRejectedValue(conflict);
+    const wrapper = await filledView();
+    await wrapper.find('[data-test="rule-save"]').trigger('click');
+    await flushPromises();
+    const preview = wrapper.findComponent({ name: 'RulePreview' });
+    const form = () => wrapper.find('[data-test="rule-form"]').text();
+    preview.vm.$emit('field-errors', {});
+    await flushPromises();
+    expect(form()).toContain('an effect named x exists');
+    expect(wrapper.find('[data-test="rule-message"]').exists()).toBe(true);
+    preview.vm.$emit('field-errors', { 'trigger.when': 'line 1, col 1: bad' });
+    await flushPromises();
+    expect(form()).toContain('an effect named x exists');
+    expect(wrapper.find('[data-test="cel-errors"]').text()).toContain('bad');
+    // Editing the name answers it; a later preview doesn't bring it back.
+    await wrapper.find('[data-test="rule-name"]').setValue('y');
+    preview.vm.$emit('field-errors', {});
+    await flushPromises();
+    expect(form()).not.toContain('an effect named x exists');
+    expect(wrapper.find('[data-test="rule-message"]').exists()).toBe(false);
+  });
+
+  it("keeps a later draft's errors on its row when an earlier draft is removed", async () => {
+    state.createRule.mockRejectedValue(
+      unprocessable({ 'actions[1].target.identity': 'second is bad' }),
+    );
+    const wrapper = await filledView();
+    await wrapper.find('[data-test="rule-action-add"]').trigger('click');
+    await wrapper.find('[data-test="dialog-save"]').trigger('click');
+    await wrapper.find('[data-test="rule-save"]').trigger('click');
+    await flushPromises();
+    let rows = wrapper.findAll('[data-test="rule-action-row"]');
+    expect(rows[1].find('[data-test="rule-action-error"]').text()).toBe(
+      'target.identity: second is bad',
+    );
+    await rows[0].find('[data-test="rule-action-remove"]').trigger('click');
+    rows = wrapper.findAll('[data-test="rule-action-row"]');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].find('[data-test="rule-action-error"]').text()).toBe(
+      'target.identity: second is bad',
+    );
+  });
+
   it('shows any other failure as a message', async () => {
     state.createRule.mockRejectedValue(new Error('Network Error'));
     const wrapper = await filledView();
@@ -492,6 +538,54 @@ describe('RuleEditView (edit)', () => {
         name: 'R',
         trigger: { source: 'evidence', when: 'true', for: '30m' },
       }),
+    );
+  });
+
+  it("drops a saved action's preview errors once the action is saved", async () => {
+    state.params = { id: 'r1' };
+    state.getRule.mockResolvedValue(rule);
+    state.updateAction.mockResolvedValue({ ...rule.actions[0], warnings: [] });
+    const wrapper = mountView();
+    await flushPromises();
+    wrapper
+      .findComponent({ name: 'RulePreview' })
+      .vm.$emit('field-errors', { 'actions[0].target.identity': 'bad target' });
+    await flushPromises();
+    expect(wrapper.find('[data-test="rule-action-error"]').text()).toBe(
+      'target.identity: bad target',
+    );
+    expect(wrapper.find('[data-test="rule-message"]').exists()).toBe(true);
+    await wrapper.find('[data-test="rule-action-edit"]').trigger('click');
+    await wrapper.find('[data-test="dialog-save"]').trigger('click');
+    await flushPromises();
+    expect(state.updateAction).toHaveBeenCalled();
+    expect(wrapper.find('[data-test="rule-action-error"]').exists()).toBe(
+      false,
+    );
+    expect(wrapper.find('[data-test="rule-message"]').exists()).toBe(false);
+  });
+
+  it("moves the remaining actions' preview errors with their rows when a saved action is removed", async () => {
+    state.params = { id: 'r1' };
+    state.getRule.mockResolvedValue({
+      ...rule,
+      actions: [...rule.actions, { ...rule.actions[0], id: 'a2' }],
+    });
+    state.deleteAction.mockResolvedValue(undefined);
+    const wrapper = mountView();
+    await flushPromises();
+    wrapper.findComponent({ name: 'RulePreview' }).vm.$emit('field-errors', {
+      'actions[0].target.identity': 'first is bad',
+      'actions[1].target.identity': 'second is bad',
+    });
+    await flushPromises();
+    await wrapper.find('[data-test="rule-action-remove"]').trigger('click');
+    await state.confirmRequire.mock.calls[0][0].accept();
+    await flushPromises();
+    const rows = wrapper.findAll('[data-test="rule-action-row"]');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].find('[data-test="rule-action-error"]').text()).toBe(
+      'target.identity: second is bad',
     );
   });
 

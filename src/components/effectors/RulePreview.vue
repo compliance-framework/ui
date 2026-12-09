@@ -234,7 +234,8 @@
 // POST /api/rules/preview on demand: what matches now, the targets each action resolves to
 // (with the format and allowlist checks applied), expression errors and each effector's
 // status. A 422 is reported to the parent so it can show the errors next to the fields; a
-// preview without errors reports none.
+// preview without errors reports none. Nothing is reported for a failure before validation
+// or for a result that came back after the effect was edited.
 import { watch } from 'vue';
 import SecondaryButton from '@/volt/SecondaryButton.vue';
 import JsonBlock from './JsonBlock.vue';
@@ -269,7 +270,18 @@ watch(
 );
 
 async function run() {
-  await runPreview(props.input());
+  const input = props.input();
+  const sent = JSON.stringify(input);
+  await runPreview(input);
+  // Edited while the request ran: the result describes input that is gone. Drop it rather
+  // than bring back errors for fields the user already changed.
+  if (JSON.stringify(props.input()) !== sent) {
+    reset();
+    return;
+  }
+  // A failure before validation (network, 500) says nothing about the fields: its message
+  // shows here and the page keeps its errors.
+  if (message.value) return;
   emit('field-errors', fieldErrors.value);
 }
 

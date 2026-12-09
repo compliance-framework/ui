@@ -157,10 +157,12 @@ import {
   errorMessage,
   fieldErrorsOf,
   scopedFieldErrors,
+  statusOf,
   useEffectorActions,
   useRuleActions,
   useRules,
   useRuleSources,
+  withoutActionErrors,
   withoutFieldErrors,
   type FieldErrors,
 } from '@/composables/effectors';
@@ -278,9 +280,32 @@ function previewInput() {
   return ruleInputFrom(form.value, actions.value);
 }
 
+// Keys of the last save's 409 (a duplicate name): the preview doesn't check them, so a
+// preview neither reports nor clears them; editing the field does.
+const saveOnlyKeys = shallowRef<string[]>([]);
+
+/** A preview that reached validation: its errors replace all but the save-only ones. */
 function onPreviewErrors(errors: FieldErrors) {
-  fieldErrors.value = errors;
+  const kept = Object.entries(fieldErrors.value).filter(
+    ([k]) => saveOnlyKeys.value.includes(k) && !(k in errors),
+  );
+  fieldErrors.value = { ...Object.fromEntries(kept), ...errors };
   message.value = undefined;
+}
+
+/** `errors` without action `index`'s own (`actions[index]…`) and the bare `actions`. */
+function withoutActionAnswered(
+  errors: FieldErrors,
+  index: number | undefined,
+): FieldErrors {
+  const own = (k: string) =>
+    index !== undefined &&
+    (k === `actions[${index}]` ||
+      k.startsWith(`actions[${index}].`) ||
+      k.startsWith(`actions[${index}][`));
+  return Object.fromEntries(
+    Object.entries(errors).filter(([k]) => k !== 'actions' && !own(k)),
+  );
 }
 
 onMounted(async () => {
@@ -314,6 +339,7 @@ function showWarnings(list: string[] | undefined) {
 async function save() {
   saving.value = true;
   fieldErrors.value = {};
+  saveOnlyKeys.value = [];
   message.value = undefined;
   try {
     if (ruleId.value) {
@@ -352,6 +378,7 @@ async function save() {
     const fields = fieldErrorsOf(error);
     if (fields) {
       fieldErrors.value = fields;
+      if (statusOf(error) === 409) saveOnlyKeys.value = Object.keys(fields);
     } else {
       message.value = errorMessage(error, 'Failed to save the effect.');
     }
@@ -387,11 +414,7 @@ async function saveAction(draft: RuleActionDraft) {
     else actions.value = actions.value.map((a, i) => (i === index ? draft : a));
     // This action's errors are answered by the edit; a bare `actions` error ("at least one
     // action") by having one.
-    fieldErrors.value = Object.fromEntries(
-      Object.entries(fieldErrors.value).filter(
-        ([k]) => k !== 'actions' && !k.startsWith(`actions[${index ?? -1}].`),
-      ),
-    );
+    fieldErrors.value = withoutActionAnswered(fieldErrors.value, index);
     actionDialog.value = false;
     return;
   }
@@ -405,7 +428,8 @@ async function saveAction(draft: RuleActionDraft) {
       : await createAction(ruleId.value, input);
     if (saved) {
       const next = draftFromAction(saved);
-      fieldErrors.value = withoutFieldErrors(fieldErrors.value, ['actions']);
+      // Saved as written: the preview's errors for this action no longer apply.
+      fieldErrors.value = withoutActionAnswered(fieldErrors.value, index);
       actions.value =
         index === undefined
           ? [...actions.value, next]
@@ -434,13 +458,8 @@ function removeAction(index: number) {
   const draft = actions.value[index];
   if (!ruleId.value || !draft?.id) {
     actions.value = actions.value.filter((_, i) => i !== index);
-    // The create's `actions[i].` errors are positional: after a removal they'd land on
-    // the wrong rows, so drop them (the next save reports them again).
-    fieldErrors.value = Object.fromEntries(
-      Object.entries(fieldErrors.value).filter(
-        ([k]) => !k.startsWith('actions['),
-      ),
-    );
+    // `actions[i]` errors are positional: the removed row's go, the later rows' move up.
+    fieldErrors.value = withoutActionErrors(fieldErrors.value, index);
     return;
   }
   const id = ruleId.value;
@@ -453,7 +472,10 @@ function removeAction(index: number) {
     accept: async () => {
       try {
         await deleteAction(id, actionId);
-        actions.value = actions.value.filter((a) => a.id !== actionId);
+        const at = actions.value.findIndex((a) => a.id === actionId);
+        if (at < 0) return;
+        actions.value = actions.value.filter((_, i) => i !== at);
+        fieldErrors.value = withoutActionErrors(fieldErrors.value, at);
       } catch (error) {
         toast.add({
           severity: 'error',
