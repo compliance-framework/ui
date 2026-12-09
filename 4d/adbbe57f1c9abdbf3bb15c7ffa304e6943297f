@@ -1,0 +1,6 @@
+lisa-addressed:
+- review pass (PR #451, threads PRRT_kwDONe0Wms7BrFFS, PRRT_kwDONe0Wms7BrFDd, PRRT_kwDONe0Wms7BrFHS), commit b75b7e6f:
+  RuleEditView saveAction (saved effect) drops actions[i] errors + bare `actions` on success; removeAction (draft and saved) uses withoutActionErrors (drops the removed row's, shifts later rows up).
+  RulePreview.run snapshots the input; a result for edited input is reset and not emitted; a non-422 failure emits nothing.
+  onPreviewErrors keeps the last save's 409 keys (saveOnlyKeys) the preview cannot report; edits still clear them.
+- open question 5 decided (commit 4dadbbe5): RuleActionDialog confirms (shared confirm, "Discard action changes?") before Escape or × closes a changed draft; unchanged closes directly; Cancel discards directly.
