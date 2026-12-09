@@ -231,7 +231,7 @@ describe('LeftSideNav', () => {
       'hidden',
     );
 
-    await findIntegrations(wrapper).find('div').trigger('click');
+    await findIntegrations(wrapper).find('button').trigger('click');
     expect(findIntegrations(wrapper).find('div.mb-2').classes()).not.toContain(
       'hidden',
     );
