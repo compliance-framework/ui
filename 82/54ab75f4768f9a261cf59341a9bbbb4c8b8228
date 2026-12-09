@@ -1,3 +1,27 @@
 lisa-design:
 - Save errors a preview can't report (`name`, `description`, `enabled`, bare `actions`) survive previews whatever the save's status; a preview replaces only `trigger`/`trigger.*` and `actions[i]…` keys. The API reports duplicate/empty names as 422 `name` (api#646); 409-with-field-errors stays generic handling, not the duplicate-name path. Supersedes the 409-only save-only keys.
 - RuleActionDialog's root has tabindex -1 (via the Volt `theme` prop, merged with the defaults) so clicks on non-focusable content keep focus in the dialog and its root @keydown still sees Escape.
+
+lisa-addressed:
+---
+Comment (src/views/admin/RuleEditView.vue:381):
+**[Should-fix] Save-only errors are kept across previews only for a 409, but the API reports a duplicate name as a 422**
+
+b75b7e6f keeps a save's field errors across previews only when the save failed with a 409 (`if (statusOf(error) === 409) saveOnlyKeys.value = ...`). The companion API (compliance-framework/api#646) reports a duplicate rule name as a **422** `name` error (`unprocessable(ctx, fieldErrors{"name": dup.Error()})` in both create and update), and neither API version returns a 409 from the rule routes. `POST /rules/preview` validates only the trigger and the actions (`validateTrigger` + `validateAction`), never `name`. So after a save rejects a duplicate (or empty) name, clicking Preview without touching the name still replaces `fieldErrors`, and the Name error and banner disappear although the name is still taken; the next save shows it again. This is the scenario the earlier thread described (my thread wrongly called it a 409, so the fix followed that).
+
+**Why:** Same effect as the original thread against the real API: a clean preview silently drops a save error that still applies. Confusing, not harmful; the next save reports it again.
+**Fix:** Decide save-only keys by what the preview can report rather than by status: e.g. treat `name` (and the other keys the preview never validates: `description`, `enabled`, bare `actions`) as save-only for any save error, keeping the 409 case as is. A test: a 422 `{name: 'a rule named "x" already exists'}` on save, then a preview that returns `{}` keeps the Name error.
+**Severity basis:** no rule matched; decision tree: likely to cause a future bug.
+
+<sub>ccf-review · bde3af4fa9ef · rules@567886e300eb</sub>
+---
+Comment (src/components/effectors/RuleActionDialog.vue:127):
+**[Nit] Escape no longer closes the dialog once focus has left its controls**
+
+With `closeOnEscape` off, Escape is only seen by the `@keydown` on the dialog root, so it needs focus inside the dialog. PrimeVue's dialog root has no `tabindex` and its focus trap only reacts to focusin/focusout, so a click on non-focusable dialog content (the header, a label's text, padding) moves focus to `<body>` and Escape then does nothing until the user clicks back into a field. Before this commit the document listener closed it from anywhere. The rest checks out: the setting is per instance (other dialogs keep their document listener), the CEL editor's `escapeClosesCompletion` stops propagation while a completion is open so that Escape only closes the completion, and the confirm (App.vue's ConfirmDialog, teleported to body) closes on its own document listener without reaching this dialog, then restores focus into it.
+
+**Why:** Small keyboard regression on a reachable path; the × and Cancel still work.
+**Fix:** Make the root focusable so clicks inside keep focus in the dialog, e.g. `:pt="{ root: { tabindex: '-1' } }"` (merged with the Volt theme), plus a test that Escape on the root itself requests close.
+**Severity basis:** no rule matched; decision tree: none of the tree questions.
+
+<sub>ccf-review · 757ac7f5250d · rules@567886e300eb</sub>
