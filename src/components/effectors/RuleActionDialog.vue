@@ -5,6 +5,7 @@
     :header="isNew ? 'Add action' : 'Edit action'"
     class="w-full max-w-3xl"
     :close-on-escape="false"
+    :theme="focusableRoot"
     data-test="action-dialog"
     @update:visible="(v: boolean) => (v ? (visible = true) : requestClose())"
     @keydown="onKeydown"
@@ -102,7 +103,10 @@ const confirm = useConfirm();
 // Escape (also from a CEL editor, where it leaves the field like in any input) and the ×
 // close the dialog, after confirming when the draft was changed. Cancel discards directly.
 // The Dialog's own closeOnEscape listens on the document, where a confirm's Escape would
-// reach it too, so Escape is handled here, on the dialog.
+// reach it too, so Escape is handled here, on the dialog. Its root is focusable so a click
+// on non-focusable content (header, label text, padding) keeps focus inside it.
+const focusableRoot = { root: { tabindex: '-1' } };
+
 function requestClose() {
   if (JSON.stringify(draft.value) === openedWith.value) {
     visible.value = false;

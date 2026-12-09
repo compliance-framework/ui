@@ -60,6 +60,17 @@ describe('RuleActionDialog', () => {
     expect(prime.props('closeOnEscape')).toBe(false);
   });
 
+  it('keeps Escape working after a click on non-focusable content', async () => {
+    const wrapper = mountDialog();
+    await flushPromises();
+    // A focusable root takes focus from such a click instead of <body>.
+    const root = wrapper.find('[data-test="action-dialog"]');
+    expect(root.attributes('tabindex')).toBe('-1');
+    await root.trigger('keydown', { key: 'Escape' });
+    expect(confirmRequire).not.toHaveBeenCalled();
+    expect(wrapper.emitted('update:visible')).toEqual([[false]]);
+  });
+
   it('closes on Escape at once while the draft is unchanged', async () => {
     const wrapper = mountDialog();
     await flushPromises();
