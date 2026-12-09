@@ -158,7 +158,7 @@ describe('RuleEditView (create)', () => {
       actions: [],
     });
     expect(state.push).toHaveBeenCalledWith({
-      name: 'admin-rule-detail',
+      name: 'admin-effect-detail',
       params: { id: 'r9' },
     });
   });
@@ -198,7 +198,7 @@ describe('RuleEditView (create)', () => {
       ],
     });
     expect(state.push).toHaveBeenCalledWith({
-      name: 'admin-rule-detail',
+      name: 'admin-effect-detail',
       params: { id: 'r9' },
     });
   });
@@ -335,7 +335,7 @@ describe('RuleEditView (edit)', () => {
       }),
     );
     expect(state.push).toHaveBeenCalledWith({
-      name: 'admin-rule-detail',
+      name: 'admin-effect-detail',
       params: { id: 'r1' },
     });
   });
@@ -365,7 +365,7 @@ describe('RuleEditView (edit)', () => {
     state.getRule.mockRejectedValue(new Error('gone'));
     const wrapper = mountView();
     await flushPromises();
-    expect(wrapper.text()).toContain('Error loading the rule.');
+    expect(wrapper.text()).toContain('Error loading the effect.');
   });
 
   it('saves each action change as its own request', async () => {

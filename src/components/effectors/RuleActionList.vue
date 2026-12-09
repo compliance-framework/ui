@@ -5,7 +5,7 @@
       class="text-sm text-gray-500 dark:text-slate-400"
       data-test="actions-empty"
     >
-      No actions yet. A rule needs at least one action to do anything.
+      No actions yet. An effect needs at least one action to do anything.
     </p>
     <ul v-else class="divide-y divide-ccf-300 dark:divide-slate-700">
       <li

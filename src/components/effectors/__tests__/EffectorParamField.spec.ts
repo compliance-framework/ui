@@ -120,7 +120,7 @@ describe('EffectorParamField', () => {
     // A value the rule set before the operator locked it can only be removed.
     await w.setProps({ value: 'detailed' });
     const remove = w.find('[data-test="param-reset-on.activated.field_key"]');
-    expect(remove.text()).toBe("Remove the rule's value");
+    expect(remove.text()).toBe("Remove the effect's value");
     await remove.trigger('click');
     expect(w.emitted('reset')).toHaveLength(1);
   });

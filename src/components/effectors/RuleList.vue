@@ -3,15 +3,15 @@
     class="rounded-md bg-white dark:bg-slate-900 border border-ccf-300 dark:border-slate-700 overflow-x-auto"
   >
     <p v-if="loading" class="p-6 text-gray-500 dark:text-slate-400">
-      Loading rules...
+      Loading effects...
     </p>
-    <p v-else-if="error" class="p-6 text-red-500">Error loading rules.</p>
+    <p v-else-if="error" class="p-6 text-red-500">Error loading effects.</p>
     <p
       v-else-if="!rules.length"
       class="p-6 text-gray-500 dark:text-slate-400"
       data-test="rules-empty"
     >
-      No rules yet.
+      No effects yet.
     </p>
     <table v-else class="w-full min-w-[900px] text-sm">
       <thead class="bg-gray-50 dark:bg-slate-800">
@@ -33,7 +33,7 @@
         >
           <td class="p-3">
             <RouterLink
-              :to="{ name: 'admin-rule-detail', params: { id: rule.id } }"
+              :to="{ name: 'admin-effect-detail', params: { id: rule.id } }"
               class="font-medium text-gray-900 dark:text-slate-200 hover:underline"
             >
               {{ rule.name }}
@@ -83,7 +83,7 @@
             <div class="flex flex-wrap gap-2 justify-end">
               <RouterLinkButton
                 v-if="canUpdate"
-                :to="{ name: 'admin-rule-edit', params: { id: rule.id } }"
+                :to="{ name: 'admin-effect-edit', params: { id: rule.id } }"
               >
                 Edit
               </RouterLinkButton>

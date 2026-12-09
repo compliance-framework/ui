@@ -39,7 +39,7 @@ describe('EffectTable', () => {
     expect(row.text()).toContain('applied');
     expect(row.find('[data-test="effect-generation"]').text()).toBe('4 / 3');
     expect(JSON.parse(row.find('a').attributes('data-to')!)).toEqual({
-      name: 'admin-rule-effect',
+      name: 'admin-effect-instance',
       params: { id: 'r1', effectId: 'e1' },
     });
   });

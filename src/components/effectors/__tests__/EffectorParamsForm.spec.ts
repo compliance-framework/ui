@@ -262,7 +262,7 @@ describe('EffectorParamsForm', () => {
     expect(panel(w, 'on.repeated').exists()).toBe(false);
     // Values a state transition holds stay reachable, to be removed.
     expect(summary(w, 'on.cleared')).toBe(
-      'Not used by event rules · Reply: off',
+      'Not used by event triggers · Reply: off',
     );
     expect(field(w, 'on.cleared.reply').exists()).toBe(true);
   });

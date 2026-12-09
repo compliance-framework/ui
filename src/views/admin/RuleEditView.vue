@@ -1,12 +1,12 @@
 <template>
-  <PageHeader>{{ isEdit ? 'Edit rule' : 'New rule' }}</PageHeader>
+  <PageHeader>{{ isEdit ? 'Edit effect' : 'New effect' }}</PageHeader>
   <PageSubHeader>
-    A trigger (when) and actions (do). Effects are created per action and
+    A trigger (when) and actions (do). Instances are created per action and
     target.
   </PageSubHeader>
 
   <div class="mt-6 space-y-6">
-    <p v-if="loadFailed" class="text-red-500">Error loading the rule.</p>
+    <p v-if="loadFailed" class="text-red-500">Error loading the effect.</p>
     <template v-else>
       <Message
         v-if="message"
@@ -52,9 +52,9 @@
         <p class="text-sm text-gray-500 dark:text-slate-400 mb-4">
           <template v-if="isEdit">
             Each change to an action is saved on its own; unchanged actions keep
-            their effects.
+            their instances.
           </template>
-          <template v-else> Actions are saved with the rule. </template>
+          <template v-else> Actions are saved with the effect. </template>
         </p>
         <RuleActionList
           :actions="actions"
@@ -96,7 +96,7 @@
           data-test="rule-save"
           @click="save"
         >
-          {{ saving ? 'Saving...' : isEdit ? 'Save rule' : 'Create rule' }}
+          {{ saving ? 'Saving...' : isEdit ? 'Save effect' : 'Create effect' }}
         </PrimaryButton>
       </div>
     </template>
@@ -189,8 +189,8 @@ const ruleKind: RuleKind = 'state';
 
 const cancelRoute = computed(() =>
   ruleId.value
-    ? { name: 'admin-rule-detail', params: { id: ruleId.value } }
-    : { name: 'admin-rules' },
+    ? { name: 'admin-effect-detail', params: { id: ruleId.value } }
+    : { name: 'admin-effects' },
 );
 
 const canSave = computed(
@@ -223,7 +223,7 @@ function previewInput() {
 function onPreviewErrors(errors: FieldErrors) {
   fieldErrors.value = errors;
   message.value = Object.keys(errors).length
-    ? 'The rule has errors; see the fields below.'
+    ? 'The effect has errors; see the fields below.'
     : undefined;
 }
 
@@ -265,13 +265,13 @@ async function save() {
       showWarnings(rule?.warnings);
       toast.add({
         severity: 'success',
-        summary: 'Rule saved',
+        summary: 'Effect saved',
         detail: `"${form.value.name}" was saved.`,
         life: 3000,
       });
       if (!rule?.warnings?.length) {
         await router.push({
-          name: 'admin-rule-detail',
+          name: 'admin-effect-detail',
           params: { id: ruleId.value },
         });
       }
@@ -279,7 +279,7 @@ async function save() {
       const rule = await createRule(ruleInputFrom(form.value, actions.value));
       toast.add({
         severity: 'success',
-        summary: 'Rule created',
+        summary: 'Effect created',
         detail: rule?.warnings?.length
           ? `Created with warnings: ${rule.warnings.join('; ')}`
           : `"${form.value.name}" was created.`,
@@ -287,7 +287,7 @@ async function save() {
       });
       if (rule) {
         await router.push({
-          name: 'admin-rule-detail',
+          name: 'admin-effect-detail',
           params: { id: rule.id },
         });
       }
@@ -296,9 +296,9 @@ async function save() {
     const fields = fieldErrorsOf(error);
     if (fields) {
       fieldErrors.value = fields;
-      message.value = 'The rule has errors; see the fields below.';
+      message.value = 'The effect has errors; see the fields below.';
     } else {
-      message.value = errorMessage(error, 'Failed to save the rule.');
+      message.value = errorMessage(error, 'Failed to save the effect.');
     }
   } finally {
     saving.value = false;
@@ -389,7 +389,7 @@ function removeAction(index: number) {
   const actionId = draft.id;
   confirm.require({
     header: 'Remove action',
-    message: `Remove ${draft.agentName || draft.agent} / ${draft.action}? Its effects are cleared.`,
+    message: `Remove ${draft.agentName || draft.agent} / ${draft.action}? Its instances are cleared.`,
     rejectProps: { label: 'Cancel', severity: 'secondary', outlined: true },
     acceptProps: { label: 'Remove', severity: 'danger' },
     accept: async () => {

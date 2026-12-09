@@ -656,9 +656,9 @@ describe('AgentsView', () => {
 
     expect(confirmRequire).toHaveBeenCalledTimes(2);
     const second = confirmRequire.mock.calls[1][0];
-    expect(second.message).toContain('used by 2 rule(s)');
+    expect(second.message).toContain('used by 2 effect(s)');
     expect(second.message).toContain('"Payments alerts", "Branch baseline"');
-    expect(second.acceptProps.label).toBe('Delete agent and rules');
+    expect(second.acceptProps.label).toBe('Delete agent and effects');
     expect(mockLoadAgents).not.toHaveBeenCalled();
 
     await second.accept();

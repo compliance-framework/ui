@@ -22,7 +22,7 @@
         :data-test="`param-reset-${path}`"
         @click="emit('reset')"
       >
-        {{ locked ? "Remove the rule's value" : 'Reset to default' }}
+        {{ locked ? "Remove the effect's value" : 'Reset to default' }}
       </button>
     </div>
     <p
@@ -44,7 +44,7 @@
         >{{ display(defaultValue) || '—' }}</code
       >
       <p class="mt-1 text-xs text-amber-700 dark:text-amber-300">
-        Locked by the operator: rules can't change it.
+        Locked by the operator: effects can't change it.
       </p>
     </div>
 

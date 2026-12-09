@@ -88,6 +88,6 @@ describe('EffectDetailView', () => {
     state.getEffect.mockRejectedValue(new Error('gone'));
     const wrapper = mount(EffectDetailView, { global: { stubs } });
     await flushPromises();
-    expect(wrapper.text()).toContain('Error loading the effect.');
+    expect(wrapper.text()).toContain('Error loading the instance.');
   });
 });

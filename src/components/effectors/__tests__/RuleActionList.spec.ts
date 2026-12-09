@@ -81,7 +81,7 @@ describe('RuleActionList', () => {
   it('says a rule without actions does nothing', () => {
     const wrapper = mount(RuleActionList, { props: { actions: [] } });
     expect(wrapper.find('[data-test="actions-empty"]').text()).toContain(
-      'A rule needs at least one action',
+      'An effect needs at least one action',
     );
   });
 });

@@ -109,7 +109,7 @@ describe('AgentEffectorTab', () => {
   it.each<[AgentEffectorStatus, string]>([
     ['not-set', 'No base URL is set'],
     ['pending-verify', 'Waiting for the agent to answer'],
-    ['ready', 'effects are delivered'],
+    ['ready', 'effect instances are delivered'],
     ['failing', 'Deliveries to this agent are failing'],
   ])('explains the %s status', async (status, text) => {
     state.getAgentEffector.mockResolvedValue(
@@ -136,8 +136,16 @@ describe('AgentEffectorTab', () => {
     expect(actions).toContain('notify-platform');
     expect(actions).toContain('state, event');
     expect(actions).toContain('except slack-channel:#platform-secret');
+    // An action's `effect` (notify, remediate-apply) is its kind: "Effect" names the
+    // user's trigger + actions.
+    const headers = wrapper
+      .findAll('[data-test="effector-actions"] th')
+      .map((th) => th.text());
+    expect(headers).toContain('Kind');
+    expect(headers).toContain('Trigger kinds');
+    expect(headers).not.toContain('Effect');
     expect(wrapper.find('[data-test="effector-used-by"]').text()).toBe(
-      '3 rule action(s) in 2 rule(s) (1 degraded).',
+      '3 effect action(s) in 2 effect(s) (1 degraded).',
     );
     expect(
       wrapper
@@ -146,7 +154,9 @@ describe('AgentEffectorTab', () => {
     ).toEqual(['Payments', 'Payments', 'Baseline']);
     expect(
       wrapper.find('[data-test="effector-used-by-rule"]').attributes('data-to'),
-    ).toBe(JSON.stringify({ name: 'admin-rule-detail', params: { id: 'r1' } }));
+    ).toBe(
+      JSON.stringify({ name: 'admin-effect-detail', params: { id: 'r1' } }),
+    );
     expect(wrapper.find('[data-test="effector-deliveries"]').text()).toBe(
       '99.8% delivered (998 of 1000, 2 failed)',
     );

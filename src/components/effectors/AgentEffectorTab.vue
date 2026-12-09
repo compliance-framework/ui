@@ -160,8 +160,8 @@
               <tr>
                 <th class="text-left p-2 font-semibold">Action</th>
                 <th class="text-left p-2 font-semibold">Plugin</th>
-                <th class="text-left p-2 font-semibold">Effect</th>
-                <th class="text-left p-2 font-semibold">Rule kinds</th>
+                <th class="text-left p-2 font-semibold">Kind</th>
+                <th class="text-left p-2 font-semibold">Trigger kinds</th>
                 <th class="text-left p-2 font-semibold">Targets</th>
               </tr>
             </thead>
@@ -218,7 +218,7 @@
         <ul v-if="effector?.usedBy.length" class="text-sm space-y-1">
           <li v-for="u in effector.usedBy" :key="u.ruleActionId">
             <RouterLink
-              :to="{ name: 'admin-rule-detail', params: { id: u.ruleId } }"
+              :to="{ name: 'admin-effect-detail', params: { id: u.ruleId } }"
               class="text-blue-700 dark:text-blue-300 hover:underline"
               data-test="effector-used-by-rule"
               >{{ u.ruleName }}</RouterLink
@@ -259,7 +259,7 @@ const STATUS_TEXT: Record<AgentEffectorStatus, string> = {
     'No base URL is set, so nothing is delivered. Set one to use this agent as an effector.',
   'pending-verify':
     'Waiting for the agent to answer the verification challenge at its base URL. Nothing is delivered until it does.',
-  ready: 'Verified: effects are delivered to this agent.',
+  ready: 'Verified: effect instances are delivered to this agent.',
   failing: 'Deliveries to this agent are failing.',
 };
 
@@ -301,10 +301,10 @@ const deliverySummary = computed(() => {
 
 const usedBySummary = computed(() => {
   const used = effector.value?.usedBy ?? [];
-  if (!used.length) return 'No rule uses this agent.';
+  if (!used.length) return 'No effect uses this agent.';
   const rules = new Set(used.map((u) => u.ruleId)).size;
   const degraded = used.filter((u) => u.status === 'degraded').length;
-  return `${used.length} rule action(s) in ${rules} rule(s)${degraded ? ` (${degraded} degraded)` : ''}.`;
+  return `${used.length} effect action(s) in ${rules} effect(s)${degraded ? ` (${degraded} degraded)` : ''}.`;
 });
 
 async function load() {

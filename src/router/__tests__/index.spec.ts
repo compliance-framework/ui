@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
 import router from '@/router';
 
 describe('router', () => {
@@ -68,35 +69,59 @@ describe('router', () => {
     });
   });
 
-  it('gates the rule pages on rule permissions (effectors)', () => {
+  it('gates the effect pages on rule permissions (effectors)', () => {
     const permissionOf = (name: string) =>
       router.getRoutes().find((r) => r.name === name)?.meta.permission;
-    expect(permissionOf('admin-rules')).toEqual({
+    expect(permissionOf('admin-effects')).toEqual({
       resource: 'rule',
       action: 'read',
     });
-    expect(permissionOf('admin-rule-create')).toEqual({
+    expect(permissionOf('admin-effect-create')).toEqual({
       resource: 'rule',
       action: 'create',
     });
-    expect(permissionOf('admin-rule-detail')).toEqual({
+    expect(permissionOf('admin-effect-detail')).toEqual({
       resource: 'rule',
       action: 'read',
     });
-    expect(permissionOf('admin-rule-edit')).toEqual({
+    expect(permissionOf('admin-effect-edit')).toEqual({
       resource: 'rule',
       action: 'update',
     });
-    expect(permissionOf('admin-rule-effect')).toEqual({
+    expect(permissionOf('admin-effect-instance')).toEqual({
       resource: 'rule',
       action: 'read',
     });
     expect(
       router.resolve({
-        name: 'admin-rule-effect',
+        name: 'admin-effect-instance',
         params: { id: 'r1', effectId: 'e1' },
       }).path,
-    ).toBe('/admin/rules/r1/effects/e1');
+    ).toBe('/admin/effects/r1/instances/e1');
+  });
+
+  it('redirects the old /admin/rules pages to the effect pages', async () => {
+    // The app's routes without its auth guards (those are added to the app's instance).
+    const plain = createRouter({
+      history: createMemoryHistory(),
+      routes: router.options.routes,
+    });
+    const cases: [string, string, Record<string, string>][] = [
+      ['/admin/rules', 'admin-effects', {}],
+      ['/admin/rules/new', 'admin-effect-create', {}],
+      ['/admin/rules/r1', 'admin-effect-detail', { id: 'r1' }],
+      ['/admin/rules/r1/edit', 'admin-effect-edit', { id: 'r1' }],
+      [
+        '/admin/rules/r1/effects/e1',
+        'admin-effect-instance',
+        { id: 'r1', effectId: 'e1' },
+      ],
+    ];
+    for (const [from, name, params] of cases) {
+      await plain.push(from);
+      expect(plain.currentRoute.value.name).toBe(name);
+      expect(plain.currentRoute.value.params).toEqual(params);
+    }
   });
 
   it('registers the dashboard suggestions review route behind auth meta', () => {

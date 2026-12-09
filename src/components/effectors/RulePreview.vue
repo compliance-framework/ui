@@ -2,7 +2,7 @@
   <div class="space-y-4" data-test="rule-preview">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <p class="text-sm text-gray-500 dark:text-slate-400">
-        Evaluates the rule as written against the current subjects, without
+        Evaluates the effect as written against the current subjects, without
         saving it.
       </p>
       <SecondaryButton
@@ -22,7 +22,7 @@
       class="text-sm text-red-500"
       data-test="preview-invalid"
     >
-      The rule has errors; see the fields above.
+      The effect has errors; see the fields above.
     </p>
 
     <template v-if="preview">
@@ -163,7 +163,7 @@
                 <JsonBlock
                   v-if="t.effect"
                   :value="t.effect"
-                  summary="Effect document"
+                  summary="Instance document"
                 />
               </td>
               <td class="p-2 text-gray-600 dark:text-slate-400">

@@ -375,8 +375,8 @@ export function panelNote(use: PanelUse, ctx: PanelContext): string {
       return 'Set Repeat to use this';
     case 'unused':
       return ctx.ruleKind === 'event'
-        ? 'Not used by event rules'
-        : 'Not used by state rules';
+        ? 'Not used by event triggers'
+        : 'Not used by state triggers';
     default:
       return '';
   }

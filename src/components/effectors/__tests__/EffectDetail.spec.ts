@@ -88,7 +88,7 @@ describe('EffectDetail', () => {
       },
       global: { stubs },
     });
-    expect(wrapper.text()).toContain('rule Payments alerts');
+    expect(wrapper.text()).toContain('effect Payments alerts');
     expect(wrapper.find('[data-test="effect-generations"]').text()).toBe(
       '4 / 3',
     );
@@ -168,7 +168,7 @@ describe('EffectDetail', () => {
     });
     const block = wrapper.find('[data-test="effect-delivery-failed"]');
     expect(block.text()).not.toContain('Redeliver sends it now');
-    expect(block.text()).toContain('someone who can edit the rule');
+    expect(block.text()).toContain('someone who can edit the effect');
   });
 
   it('shows no delivery failure when there is none', () => {

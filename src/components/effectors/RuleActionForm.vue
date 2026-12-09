@@ -53,8 +53,8 @@
       >
         <p v-if="selected.description">{{ selected.description }}</p>
         <p>
-          Plugin <code>{{ selected.plugin }}</code> · effect
-          <code>{{ selected.effect }}</code> · rule kinds
+          Plugin <code>{{ selected.plugin }}</code> · kind
+          <code>{{ selected.effect }}</code> · trigger kinds
           {{ selected.ruleKinds.join(', ') }}
           <StatusTag
             :status="selected.fresh ? 'ok' : 'degraded'"
@@ -226,7 +226,7 @@
           {{ shownErrors.delay }}
         </p>
         <p v-else class="text-xs text-gray-500 dark:text-slate-400 mt-1">
-          Wait this long after the rule matches.
+          Wait this long after the effect's trigger matches.
         </p>
       </div>
       <div>

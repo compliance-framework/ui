@@ -152,9 +152,9 @@ const sections: Array<NavigationSection> = [
             permission: { resource: RESOURCES.AGENT, action: ACTIONS.READ },
           },
           {
-            name: 'admin-rules',
-            title: 'Rules',
-            abbr: 'RUL',
+            name: 'admin-effects',
+            title: 'Effects',
+            abbr: 'EFF',
             permission: { resource: RESOURCES.RULE, action: ACTIONS.READ },
           },
           {

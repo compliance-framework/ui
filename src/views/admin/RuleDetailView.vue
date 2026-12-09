@@ -1,24 +1,24 @@
 <template>
-  <PageHeader>{{ rule?.name ?? 'Rule' }}</PageHeader>
+  <PageHeader>{{ rule?.name ?? 'Effect' }}</PageHeader>
   <PageSubHeader>{{
-    rule?.description || 'A rule, its actions and effects'
+    rule?.description || 'An effect, its actions and instances'
   }}</PageSubHeader>
 
   <div class="mt-6 space-y-6">
     <p v-if="loading" class="text-gray-500 dark:text-slate-400">
-      Loading rule...
+      Loading effect...
     </p>
     <p v-else-if="loadFailed || !rule" class="text-red-500">
-      Error loading the rule.
+      Error loading the effect.
     </p>
     <template v-else>
       <div class="flex flex-wrap justify-end gap-2">
-        <RouterLinkButton :to="{ name: 'admin-rules' }"
-          >All rules</RouterLinkButton
+        <RouterLinkButton :to="{ name: 'admin-effects' }"
+          >All effects</RouterLinkButton
         >
         <RouterLinkButton
           v-if="canUpdate"
-          :to="{ name: 'admin-rule-edit', params: { id: rule.id } }"
+          :to="{ name: 'admin-effect-edit', params: { id: rule.id } }"
           data-test="rule-edit"
         >
           Edit
@@ -76,7 +76,7 @@
         <h2
           class="text-lg font-semibold text-gray-900 dark:text-slate-200 mb-3"
         >
-          Effects
+          Effect instances
         </h2>
         <EffectTable
           v-model:state="stateFilter"
@@ -147,7 +147,7 @@ async function loadEffects() {
     );
   } catch (error) {
     effects.value = [];
-    effectsError.value = errorMessage(error, 'Error loading the effects.');
+    effectsError.value = errorMessage(error, 'Error loading the instances.');
   } finally {
     effectsLoading.value = false;
   }

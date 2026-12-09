@@ -18,7 +18,7 @@
       </select>
     </div>
     <p v-if="loading" class="text-sm text-gray-500 dark:text-slate-400">
-      Loading effects...
+      Loading instances...
     </p>
     <p v-else-if="error" class="text-sm text-red-500" data-test="effects-error">
       {{ error }}
@@ -28,7 +28,7 @@
       class="text-sm text-gray-500 dark:text-slate-400"
       data-test="effects-empty"
     >
-      No effects{{ state ? ` in state ${state}` : '' }}.
+      No instances{{ state ? ` in state ${state}` : '' }}.
     </p>
     <div v-else class="overflow-x-auto">
       <table class="w-full min-w-[900px] text-sm">
@@ -52,7 +52,7 @@
             <td class="p-2">
               <RouterLink
                 :to="{
-                  name: 'admin-rule-effect',
+                  name: 'admin-effect-instance',
                   params: { id: e.ruleId, effectId: e.id },
                 }"
                 class="font-mono text-xs text-blue-700 dark:text-blue-300 hover:underline break-all"

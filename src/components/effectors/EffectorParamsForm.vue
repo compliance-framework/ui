@@ -40,7 +40,7 @@
       <p class="text-xs text-gray-500 dark:text-slate-400">
         What the action does, within what its plugin declares. Fields you leave
         alone take the default shown; only the ones you change are saved with
-        the rule.
+        the effect.
       </p>
       <div
         v-for="panel in shownPanels"
@@ -134,7 +134,7 @@
             class="text-xs text-amber-700 dark:text-amber-300"
           >
             {{ note(panel) }}: these values aren't used. Reset them to remove
-            them from the rule.
+            them from the effect.
           </p>
           <template v-for="section in panel.sections" :key="section.path">
             <div
