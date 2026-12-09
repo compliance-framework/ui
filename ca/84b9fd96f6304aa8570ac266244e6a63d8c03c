@@ -14,3 +14,9 @@ lisa-design:
 - Param labels skip an untitled `on` segment and use TRANSITION_LABELS for untitled transitions, matching how the params form shows them.
 - Enum params hide the default option unless the effect explicitly sets that value (so the select can still show it).
 - Last-action Remove is disabled (title tooltip on a wrapper span; disabled buttons get no hover) rather than using the v-tooltip directive, to avoid directive registration in component tests.
+
+lisa-selfreview:
+pass 1 (strict): request_changes
+- CORE-SIZE-001 [blocker] PR ~2300 changed lines (half tests) over the 1000-line limit: spec mandates one PR; fix = size-exception label + justification in PR body.
+- UI-COMP-001 [should-fix] LAST_ACTION_HINT (RuleActionList.vue) and HELD_HELP (format.ts) are inline tooltip text: move to src/config/tooltips.ts.
+- CORE-STYLE-001 [nit] EffectTable colours the generation cell by comparing generationSummary() to 'up to date': add isUpToDate().
