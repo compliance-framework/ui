@@ -84,4 +84,33 @@ describe('RuleActionList', () => {
       'An effect needs at least one action',
     );
   });
+
+  it('keeps the last action of a saved effect, and shows a bare actions error', () => {
+    const wrapper = mount(RuleActionList, {
+      props: {
+        actions: [draftFromAction(fixed)],
+        editable: true,
+        keepLast: true,
+        errors: { actions: 'at least one action is required' },
+      },
+    });
+    const remove = wrapper.find('[data-test="rule-action-remove"]');
+    expect(remove.attributes('disabled')).toBeDefined();
+    expect(remove.element.parentElement?.getAttribute('title')).toContain(
+      'An effect needs at least one action',
+    );
+    expect(wrapper.find('[data-test="actions-error"]').text()).toBe(
+      'at least one action is required',
+    );
+    const two = mount(RuleActionList, {
+      props: {
+        actions: [fixed, expr].map(draftFromAction),
+        editable: true,
+        keepLast: true,
+      },
+    });
+    for (const b of two.findAll('[data-test="rule-action-remove"]')) {
+      expect(b.attributes('disabled')).toBeUndefined();
+    }
+  });
 });

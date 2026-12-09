@@ -222,7 +222,8 @@
 <script setup lang="ts">
 // POST /api/rules/preview on demand: what matches now, the targets each action resolves to
 // (with the format and allowlist checks applied), expression errors and each effector's
-// status. A 422 is reported to the parent so it can show the errors next to the fields.
+// status. A 422 is reported to the parent so it can show the errors next to the fields; a
+// preview without errors reports none.
 import { watch } from 'vue';
 import SecondaryButton from '@/volt/SecondaryButton.vue';
 import JsonBlock from './JsonBlock.vue';
@@ -242,13 +243,19 @@ const props = withDefaults(
 
 const emit = defineEmits<{ 'field-errors': [errors: FieldErrors] }>();
 
-const { preview, fieldErrors, message, isLoading, runPreview } =
+const { preview, fieldErrors, message, isLoading, runPreview, reset } =
   useRulePreview();
 
-watch(fieldErrors, (e) => emit('field-errors', e));
+// The results describe the effect as it was when previewed: any edit clears them (the
+// parent drops the edited field's error itself).
+watch(
+  () => JSON.stringify(props.input()),
+  () => reset(),
+);
 
 async function run() {
   await runPreview(props.input());
+  emit('field-errors', fieldErrors.value);
 }
 
 function formatCost(cost?: PreviewCost): string {

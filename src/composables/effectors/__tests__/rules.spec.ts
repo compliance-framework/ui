@@ -4,7 +4,12 @@ import { useRules } from '../useRules';
 import { useRuleActions } from '../useRuleActions';
 import { useRulePreview } from '../useRulePreview';
 import { useRuleSources } from '../useRuleSources';
-import { fieldErrorsOf, scopedFieldErrors, errorMessage } from '../errors';
+import {
+  fieldErrorsOf,
+  scopedFieldErrors,
+  errorMessage,
+  withoutFieldErrors,
+} from '../errors';
 import { resetApiMock, respondWith, sent } from './apiMock';
 
 vi.mock('@/composables/axios', () => import('./apiMock'));
@@ -356,5 +361,32 @@ describe('errors', () => {
     const err = await getRule('x').catch((e: unknown) => e);
     expect(fieldErrorsOf(err)).toBeUndefined();
     expect(errorMessage(err, 'fallback')).toBe('no read');
+  });
+
+  it('reads field errors from a 409 that names fields (a duplicate name)', async () => {
+    respondWith(() => ({
+      status: 409,
+      body: { errors: { name: 'an effect with this name exists' } },
+    }));
+    const { getRule } = useRules();
+    const named = await getRule('x').catch((e: unknown) => e);
+    expect(fieldErrorsOf(named)).toEqual({
+      name: 'an effect with this name exists',
+    });
+    respondWith(() => ({
+      status: 409,
+      body: { errors: { body: 'conflict' } },
+    }));
+    const bodyOnly = await getRule('x').catch((e: unknown) => e);
+    expect(fieldErrorsOf(bodyOnly)).toBeUndefined();
+    expect(errorMessage(bodyOnly, 'fallback')).toBe('conflict');
+  });
+
+  it('drops field errors by key, keeping the object when nothing changes', () => {
+    const errors = { name: 'x', 'trigger.when': 'y' };
+    expect(withoutFieldErrors(errors, ['name'])).toEqual({
+      'trigger.when': 'y',
+    });
+    expect(withoutFieldErrors(errors, ['trigger.for'])).toBe(errors);
   });
 });

@@ -9,12 +9,22 @@
     <p v-if="loadFailed" class="text-red-500">Error loading the effect.</p>
     <template v-else>
       <Message
-        v-if="message"
+        v-if="bannerMessage"
         severity="error"
         variant="outlined"
         data-test="rule-message"
       >
-        {{ message }}
+        {{ bannerMessage }}
+        <!-- Errors no field on the page shows (description, enabled, trigger, ...). -->
+        <ul
+          v-if="otherErrors.length"
+          class="mt-1"
+          data-test="rule-other-errors"
+        >
+          <li v-for="[key, msg] in otherErrors" :key="key">
+            {{ key }}: {{ msg }}
+          </li>
+        </ul>
       </Message>
       <Message
         v-if="unscopedWarnings.length"
@@ -59,6 +69,7 @@
         <RuleActionList
           :actions="actions"
           editable
+          :keep-last="isEdit"
           :disabled="saving"
           :errors="fieldErrors"
           @add="openAction()"
@@ -116,7 +127,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from 'vue';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useConfirm } from 'primevue/useconfirm';
 import { useToast } from 'primevue/usetoast';
@@ -149,6 +160,7 @@ import {
   useRuleActions,
   useRules,
   useRuleSources,
+  withoutFieldErrors,
   type FieldErrors,
 } from '@/composables/effectors';
 import type {
@@ -193,11 +205,56 @@ const cancelRoute = computed(() =>
     : { name: 'admin-effects' },
 );
 
+// A new effect is created with its actions, and needs at least one (the API refuses it
+// otherwise); a saved effect keeps its last action (see RuleActionList's keepLast).
 const canSave = computed(
   () =>
     !!form.value.name.trim() &&
     !!form.value.when.trim() &&
-    isDuration(form.value.for),
+    isDuration(form.value.for) &&
+    (isEdit.value || actions.value.length > 0),
+);
+
+// ── Server errors ────────────────────────────────────────────────────────────────────
+// `fieldErrors` holds the last save's (or preview's) field errors. Editing a field drops
+// its error, so the field's own checks show again; the banner goes once none is left.
+
+/** The server error keys each trigger field answers to. */
+const FORM_ERROR_KEYS: Record<keyof RuleFormModel, string[]> = {
+  name: ['name'],
+  description: ['description'],
+  enabled: ['enabled'],
+  source: ['trigger.source', 'trigger'],
+  when: ['trigger.when', 'trigger'],
+  for: ['trigger.for', 'trigger'],
+};
+
+watch(form, (next, prev) => {
+  const keys = (Object.keys(FORM_ERROR_KEYS) as (keyof RuleFormModel)[])
+    .filter((k) => next[k] !== prev[k])
+    .flatMap((k) => FORM_ERROR_KEYS[k]);
+  fieldErrors.value = withoutFieldErrors(fieldErrors.value, keys);
+});
+
+/** Keys a field on this page shows: the trigger fields, and every action's on its row. */
+function hasFieldHome(key: string): boolean {
+  return (
+    ['name', 'trigger.source', 'trigger.when', 'trigger.for'].includes(key) ||
+    key === 'actions' ||
+    key.startsWith('actions[')
+  );
+}
+
+const otherErrors = computed(() =>
+  Object.entries(fieldErrors.value).filter(([k]) => !hasFieldHome(k)),
+);
+
+const bannerMessage = computed(
+  () =>
+    message.value ??
+    (Object.keys(fieldErrors.value).length
+      ? 'The effect has errors; see the fields below.'
+      : undefined),
 );
 
 // Warnings the trigger field doesn't show itself.
@@ -222,9 +279,7 @@ function previewInput() {
 
 function onPreviewErrors(errors: FieldErrors) {
   fieldErrors.value = errors;
-  message.value = Object.keys(errors).length
-    ? 'The effect has errors; see the fields below.'
-    : undefined;
+  message.value = undefined;
 }
 
 onMounted(async () => {
@@ -296,7 +351,6 @@ async function save() {
     const fields = fieldErrorsOf(error);
     if (fields) {
       fieldErrors.value = fields;
-      message.value = 'The effect has errors; see the fields below.';
     } else {
       message.value = errorMessage(error, 'Failed to save the effect.');
     }
@@ -330,9 +384,11 @@ async function saveAction(draft: RuleActionDraft) {
     // A new rule: actions are drafts, sent with the rule.
     if (index === undefined) actions.value = [...actions.value, draft];
     else actions.value = actions.value.map((a, i) => (i === index ? draft : a));
+    // This action's errors are answered by the edit; a bare `actions` error ("at least one
+    // action") by having one.
     fieldErrors.value = Object.fromEntries(
       Object.entries(fieldErrors.value).filter(
-        ([k]) => !k.startsWith(`actions[${index ?? -1}].`),
+        ([k]) => k !== 'actions' && !k.startsWith(`actions[${index ?? -1}].`),
       ),
     );
     actionDialog.value = false;
@@ -348,6 +404,7 @@ async function saveAction(draft: RuleActionDraft) {
       : await createAction(ruleId.value, input);
     if (saved) {
       const next = draftFromAction(saved);
+      fieldErrors.value = withoutFieldErrors(fieldErrors.value, ['actions']);
       actions.value =
         index === undefined
           ? [...actions.value, next]

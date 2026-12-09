@@ -242,6 +242,77 @@ export function checkIdentity(
   return undefined;
 }
 
+// ── Constant target expressions ──────────────────────────────────────────────────────
+
+const ESCAPES: Record<string, string> = {
+  n: '\n',
+  r: '\r',
+  t: '\t',
+  '\\': '\\',
+  '"': '"',
+  "'": "'",
+  '`': '`',
+  '?': '?',
+};
+
+/**
+ * Reads a CEL string literal (single or double quotes, simple escapes) at `pos`; returns
+ * its value and the position after it, or undefined for anything else (raw, triple-quoted
+ * or bytes literals, numeric escapes), which is then not treated as a constant.
+ */
+function readString(
+  src: string,
+  pos: number,
+): { value: string; end: number } | undefined {
+  const quote = src[pos];
+  if (quote !== '"' && quote !== "'") return undefined;
+  if (src.startsWith(quote.repeat(3), pos)) return undefined;
+  let value = '';
+  for (let i = pos + 1; i < src.length; i++) {
+    const c = src[i];
+    if (c === quote) return { value, end: i + 1 };
+    if (c === '\n') return undefined;
+    if (c === '\\') {
+      const e = ESCAPES[src[i + 1]];
+      if (e === undefined) return undefined;
+      value += e;
+      i++;
+    } else {
+      value += c;
+    }
+  }
+  return undefined;
+}
+
+function skipSpace(src: string, pos: number): number {
+  while (pos < src.length && /\s/.test(src[pos])) pos++;
+  return pos;
+}
+
+/**
+ * The identities a constant target expression always returns: a single string literal
+ * (`"slack-channel:#ops"`) or a list of them (`["a:b", 'c:d']`). Undefined for any other
+ * expression, whose values are only known when it runs (the preview shows them).
+ */
+export function constantIdentities(expr: string): string[] | undefined {
+  const src = expr.trim();
+  if (!src) return undefined;
+  const single = readString(src, 0);
+  if (single) return single.end === src.length ? [single.value] : undefined;
+  if (src[0] !== '[' || src[src.length - 1] !== ']') return undefined;
+  const out: string[] = [];
+  let pos = skipSpace(src, 1);
+  while (src[pos] !== ']') {
+    const item = readString(src, pos);
+    if (!item) return undefined;
+    out.push(item.value);
+    pos = skipSpace(src, item.end);
+    if (src[pos] === ',') pos = skipSpace(src, pos + 1);
+    else if (src[pos] !== ']') return undefined;
+  }
+  return pos === src.length - 1 && out.length ? out : undefined;
+}
+
 /** A short description of an action's target: the identity or the expression. */
 export function targetSummary(draft: {
   targetMode: TargetMode;

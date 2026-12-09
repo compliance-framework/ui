@@ -55,9 +55,12 @@
           </div>
         </dl>
 
+        <!-- novalidate: the field's own check (below) explains what's wrong, rather than
+             the browser's bubble for type="url". -->
         <form
           v-if="isAdmin"
           class="flex flex-wrap items-start gap-2"
+          novalidate
           data-test="effector-base-url-form"
           @submit.prevent="saveBaseUrl"
         >
@@ -76,11 +79,11 @@
               data-test="effector-base-url"
             />
             <p
-              v-if="serverBaseUrlError"
+              v-if="baseUrlError"
               class="text-sm text-red-500 mt-1"
               data-test="effector-base-url-error"
             >
-              {{ serverBaseUrlError }}
+              {{ baseUrlError }}
             </p>
             <p v-else class="text-xs text-gray-500 dark:text-slate-400 mt-1">
               The API delivers to {base URL}/v1/webhook. Changing it resets the
@@ -90,7 +93,9 @@
           <PrimaryButton
             type="submit"
             class="mt-6"
-            :disabled="saving || !baseUrlChanged || baseUrlEmpty"
+            :disabled="
+              saving || !baseUrlChanged || baseUrlEmpty || !!clientBaseUrlError
+            "
             data-test="effector-base-url-save"
           >
             {{ saving ? 'Saving...' : 'Save' }}
@@ -245,6 +250,7 @@ import FormInput from '@/components/forms/FormInput.vue';
 import PrimaryButton from '@/volt/PrimaryButton.vue';
 import StatusTag from './StatusTag.vue';
 import { formatAge, formatDateTime, shortId } from './format';
+import { checkBaseUrl } from './validate';
 import {
   errorMessage,
   fieldErrorsOf,
@@ -283,9 +289,17 @@ const baseUrlChanged = computed(
   () => baseUrl.value.trim() !== (effector.value?.baseUrl ?? ''),
 );
 
-// The API validates the base URL (https, unless it allows insecure webhooks; no query
-// or fragment) and its 422 is shown next to the field. The UI only needs a value.
 const baseUrlEmpty = computed(() => !baseUrl.value.trim());
+
+// What the UI can check of the base URL: an absolute http(s) URL with a host and no
+// query, fragment or credentials. The API checks again (https only, unless it allows
+// insecure webhooks) and its 422 is shown next to the field, ahead of this.
+const clientBaseUrlError = computed(() =>
+  baseUrlEmpty.value ? undefined : checkBaseUrl(baseUrl.value.trim()),
+);
+const baseUrlError = computed(
+  () => serverBaseUrlError.value ?? clientBaseUrlError.value,
+);
 
 // The API's error is about the value it was given: editing the field clears it.
 watch(baseUrl, () => {
@@ -325,7 +339,7 @@ onMounted(async () => {
 });
 
 async function saveBaseUrl() {
-  if (baseUrlEmpty.value) return;
+  if (baseUrlEmpty.value || clientBaseUrlError.value) return;
   saving.value = true;
   serverBaseUrlError.value = undefined;
   try {

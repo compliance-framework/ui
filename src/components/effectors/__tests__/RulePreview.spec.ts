@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick, ref } from 'vue';
 import RulePreview from '../RulePreview.vue';
 import {
   resetApiMock,
@@ -152,5 +153,28 @@ describe('RulePreview', () => {
     expect(wrapper.find('[data-test="preview-message"]').text()).toContain(
       'needs read',
     );
+  });
+
+  it('clears its results when the effect changes', async () => {
+    respondWith(() => ({
+      status: 422,
+      body: { errors: { 'trigger.when': 'line 1, col 9: undefined field' } },
+    }));
+    const current = ref(input);
+    const wrapper = mount(RulePreview, {
+      props: { input: () => current.value },
+    });
+    await wrapper.find('[data-test="preview-run"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-test="preview-invalid"]').exists()).toBe(true);
+    const emitted = wrapper.emitted('field-errors')?.length;
+    current.value = {
+      ...input,
+      trigger: { ...input.trigger, when: 'subject.status == "ok"' },
+    };
+    await nextTick();
+    expect(wrapper.find('[data-test="preview-invalid"]').exists()).toBe(false);
+    // The parent keeps its errors: a reset reports nothing.
+    expect(wrapper.emitted('field-errors')?.length).toBe(emitted);
   });
 });

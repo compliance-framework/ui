@@ -13,6 +13,7 @@ export {
   fieldErrorsOf,
   errorMessage,
   scopedFieldErrors,
+  withoutFieldErrors,
   statusOf,
   type FieldErrors,
 } from './errors';

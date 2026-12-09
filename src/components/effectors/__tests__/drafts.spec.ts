@@ -10,6 +10,7 @@ import {
   emptyRuleForm,
   isDuration,
   ruleInputFrom,
+  constantIdentities,
 } from '../drafts';
 import { validateActionDraft } from '../validate';
 import { notifyChannel, slackAction } from './fixtures';
@@ -169,5 +170,28 @@ describe('drafts', () => {
     });
     // Not registered: the API checks the params on save.
     expect(validateActionDraft(draft)).toEqual({});
+  });
+
+  it('reads constant target expressions', () => {
+    expect(constantIdentities('"slack-channel:#a"')).toEqual([
+      'slack-channel:#a',
+    ]);
+    expect(constantIdentities(" 'slack-handle:bob' ")).toEqual([
+      'slack-handle:bob',
+    ]);
+    expect(constantIdentities('["a:b", \'c:d\',]')).toEqual(['a:b', 'c:d']);
+    expect(constantIdentities('"a:\\"q\\""')).toEqual(['a:"q"']);
+    for (const expr of [
+      '',
+      '[]',
+      '"a" + "b"',
+      '"slack-channel:#" + subject.labels["team"]',
+      '["a", subject.id]',
+      '"""a"""',
+      '"unterminated',
+      '["a"] + ["b"]',
+    ]) {
+      expect(constantIdentities(expr)).toBeUndefined();
+    }
   });
 });

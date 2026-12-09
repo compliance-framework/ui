@@ -175,7 +175,7 @@ describe('AgentEffectorTab', () => {
     );
   });
 
-  it('leaves checking the base URL to the API and saves it', async () => {
+  it('accepts http and https base URLs and saves them', async () => {
     state.getAgentEffector.mockResolvedValue(
       view({ status: 'not-set', baseUrl: undefined }),
     );
@@ -189,7 +189,7 @@ describe('AgentEffectorTab', () => {
     expect(save.attributes('disabled'), 'empty').toBeDefined();
     await input.setValue('   ');
     expect(save.attributes('disabled'), 'blank').toBeDefined();
-    // No client-side https check: an API that allows insecure webhooks accepts http.
+    // No client-side https-only check: an API that allows insecure webhooks accepts http.
     await input.setValue('http://new.example');
     expect(wrapper.find('[data-test="effector-base-url-error"]').exists()).toBe(
       false,
@@ -257,5 +257,50 @@ describe('AgentEffectorTab', () => {
     expect(wrapper.find('[data-test="effector-instances"]').exists()).toBe(
       true,
     );
+  });
+
+  it('checks the base URL as it is typed, server errors first', async () => {
+    state.getAgentEffector.mockResolvedValue(
+      view({ status: 'not-set', baseUrl: undefined }),
+    );
+    const wrapper = mountTab();
+    await flushPromises();
+    const form = wrapper.find('[data-test="effector-base-url-form"]');
+    // The field's own check replaces the browser's bubble for type="url".
+    expect(form.attributes('novalidate')).toBeDefined();
+    const input = wrapper.find('[data-test="effector-base-url"]');
+    const save = wrapper.find('[data-test="effector-base-url-save"]');
+    const error = () => wrapper.find('[data-test="effector-base-url-error"]');
+    for (const [value, message] of [
+      ['agent.example', 'Enter an absolute URL'],
+      ['ftp://agent.example', 'Use an http or https URL'],
+      ['https://user:pw@agent.example', 'user name or password'],
+      ['https://agent.example/?a=1', 'Remove the query'],
+      ['https://agent.example/?', 'Remove the query'],
+      ['https://agent.example/#x', 'Remove the fragment'],
+    ]) {
+      await input.setValue(value);
+      expect(error().text()).toContain(message);
+      expect(save.attributes('disabled')).toBeDefined();
+    }
+    await input.setValue('https://agent.example/base');
+    expect(error().exists()).toBe(false);
+    expect(save.attributes('disabled')).toBeUndefined();
+    state.setBaseUrl.mockRejectedValue(
+      Object.assign(new AxiosError('422'), {
+        response: {
+          status: 422,
+          data: { errors: { 'base-url': 'must use https' } },
+          statusText: '',
+          headers: {},
+          config: { headers: new AxiosHeaders() },
+        },
+      }),
+    );
+    await form.trigger('submit');
+    await flushPromises();
+    expect(error().text()).toBe('must use https');
+    await input.setValue('https://agent.example/other');
+    expect(error().exists()).toBe(false);
   });
 });

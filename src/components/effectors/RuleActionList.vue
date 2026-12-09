@@ -70,16 +70,29 @@
           >
             Edit
           </TertiaryButton>
-          <TertiaryButton
-            data-test="rule-action-remove"
-            :disabled="disabled"
-            @click="emit('remove', i)"
-          >
-            Remove
-          </TertiaryButton>
+          <!-- The title sits on a wrapper: a disabled button gets no hover. -->
+          <span :title="isLastKept ? LAST_ACTION_HINT : undefined">
+            <TertiaryButton
+              data-test="rule-action-remove"
+              :disabled="disabled || isLastKept"
+              :aria-label="
+                isLastKept ? `Remove (${LAST_ACTION_HINT})` : undefined
+              "
+              @click="emit('remove', i)"
+            >
+              Remove
+            </TertiaryButton>
+          </span>
         </div>
       </li>
     </ul>
+    <p
+      v-if="errors.actions"
+      class="mt-2 text-sm text-red-500"
+      data-test="actions-error"
+    >
+      {{ errors.actions }}
+    </p>
     <div v-if="editable" class="mt-3">
       <SecondaryButton
         data-test="rule-action-add"
@@ -95,6 +108,7 @@
 <script setup lang="ts">
 // A rule's actions with their status. Adding, editing and removing are emitted: on a saved
 // rule each is its own request (actions are resources); on a new rule they are drafts.
+import { computed } from 'vue';
 import SecondaryButton from '@/volt/SecondaryButton.vue';
 import TertiaryButton from '@/volt/TertiaryButton.vue';
 import StatusTag from './StatusTag.vue';
@@ -107,11 +121,21 @@ const props = withDefaults(
     actions: RuleActionDraft[];
     editable?: boolean;
     disabled?: boolean;
-    /** The rule's 422 field errors; `actions[i].…` entries are shown on row i. */
+    /**
+     * The rule's 422 field errors; `actions[i].…` entries are shown on row i, a bare
+     * `actions` below the list.
+     */
     errors?: FieldErrors;
+    /** A saved effect keeps its last action: removing it is disabled. */
+    keepLast?: boolean;
   }>(),
-  { editable: false, disabled: false, errors: () => ({}) },
+  { editable: false, disabled: false, errors: () => ({}), keepLast: false },
 );
+
+const LAST_ACTION_HINT =
+  'An effect needs at least one action: disable or delete the effect instead';
+
+const isLastKept = computed(() => props.keepLast && props.actions.length === 1);
 
 const emit = defineEmits<{
   add: [];

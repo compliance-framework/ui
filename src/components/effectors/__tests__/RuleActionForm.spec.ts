@@ -281,4 +281,102 @@ describe('RuleActionForm', () => {
       panel('on.repeated').find('[data-test="params-panel-summary"]').text(),
     ).toBe('Defaults');
   });
+
+  it("drops a field's server error once it is edited", async () => {
+    const wrapper = mountForm(
+      {
+        ...emptyActionDraft(),
+        agent: 'agent-notify',
+        action: 'notify-platform',
+        identity: 'slack-channel:#platform',
+        delay: '1d',
+      },
+      { delay: 'too long for this action', target: 'no target' },
+    );
+    await nextTick();
+    expect(wrapper.text()).toContain('too long for this action');
+    expect(wrapper.find('[data-test="action-other-errors"]').text()).toBe(
+      'target: no target',
+    );
+    await wrapper.find('[data-test="action-delay"]').setValue('2d');
+    expect(wrapper.text()).not.toContain('too long for this action');
+    // Its own check shows again.
+    await wrapper.find('[data-test="action-delay"]').setValue('2 days');
+    expect(wrapper.text()).toContain('Use a number and a unit');
+    await wrapper.find('[data-test="target-value"]').setValue('#platform-a');
+    expect(wrapper.find('[data-test="action-other-errors"]').exists()).toBe(
+      false,
+    );
+    // A new server response shows its errors again.
+    await wrapper.setProps({ errors: { delay: 'still too long' } });
+    expect(wrapper.text()).toContain('still too long');
+  });
+
+  it('lists server errors without a field (params, target) in the form', async () => {
+    const wrapper = mountForm(
+      {
+        ...emptyActionDraft(),
+        agent: 'agent-notify',
+        action: 'notify-platform',
+        identity: 'slack-channel:#platform',
+      },
+      { params: 'invalid params', 'params.on.activated.title': 'bad template' },
+    );
+    await nextTick();
+    const other = wrapper.find('[data-test="action-other-errors"]').text();
+    expect(other).toBe('params: invalid params');
+  });
+
+  it("lands a template error on its parameter's field", async () => {
+    const wrapper = mountForm(
+      {
+        ...emptyActionDraft(),
+        agent: 'agent-notify',
+        action: 'notify-owner',
+        identity: 'slack-handle:alice',
+        params: { on: { activated: { title: '{{.Nope' } } },
+      },
+      {
+        'params.on.activated.title': 'template: title:1: unclosed action',
+      },
+      [notifyChannel, notifyOwner],
+    );
+    await nextTick();
+    expect(
+      wrapper.find('[data-test="param-error-on.activated.title"]').text(),
+    ).toBe('template: title:1: unclosed action');
+  });
+
+  it('checks a constant target expression like a fixed identity', async () => {
+    const wrapper = mountForm(
+      {
+        ...emptyActionDraft(),
+        agent: 'agent-notify',
+        action: 'notify-channel',
+        targetMode: 'expr',
+        expr: '"slack-channel:#random"',
+      },
+      {},
+      [notifyChannel, notifyOwner],
+    );
+    await nextTick();
+    expect(wrapper.find('[data-test="cel-errors"]').text()).toContain(
+      'notify-channel only targets slack-channel:#ccf-*',
+    );
+    await wrapper
+      .find('[data-test="cel-editor"] textarea')
+      .setValue('["slack-channel:#ccf-alerts", \'slack-handle:bob\']');
+    expect(wrapper.find('[data-test="cel-errors"]').text()).toContain(
+      '"slack-handle:bob"',
+    );
+    await wrapper
+      .find('[data-test="cel-editor"] textarea')
+      .setValue('["slack-channel:#ccf-alerts"]');
+    expect(wrapper.find('[data-test="cel-errors"]').exists()).toBe(false);
+    // Anything else is only known when it runs.
+    await wrapper
+      .find('[data-test="cel-editor"] textarea')
+      .setValue('"slack-channel:#" + subject.labels["team"]');
+    expect(wrapper.find('[data-test="cel-errors"]').exists()).toBe(false);
+  });
 });

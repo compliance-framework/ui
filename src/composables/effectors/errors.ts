@@ -19,13 +19,32 @@ export function statusOf(error: unknown): number | undefined {
   return isAxiosError(error) ? error.response?.status : undefined;
 }
 
-/** The field errors of a 422, or undefined for any other failure. */
+/**
+ * The field errors of a 422, or of a 409 that names fields (a duplicate `name`), or
+ * undefined for any other failure. A 409 that only carries `body` is a message.
+ */
 export function fieldErrorsOf(error: unknown): FieldErrors | undefined {
-  if (statusOf(error) !== 422) return undefined;
+  const status = statusOf(error);
+  if (status !== 422 && status !== 409) return undefined;
   const errors = errorsOf(error);
   if (!errors) return undefined;
+  if (status === 409 && !Object.keys(errors).some((k) => k !== 'body')) {
+    return undefined;
+  }
   return Object.fromEntries(
     Object.entries(errors).map(([k, v]) => [k, String(v)]),
+  );
+}
+
+/** A copy of `errors` without `keys`; the same object when none of them is there. */
+export function withoutFieldErrors(
+  errors: FieldErrors,
+  keys: Iterable<string>,
+): FieldErrors {
+  const drop = [...keys].filter((k) => k in errors);
+  if (!drop.length) return errors;
+  return Object.fromEntries(
+    Object.entries(errors).filter(([k]) => !drop.includes(k)),
   );
 }
 

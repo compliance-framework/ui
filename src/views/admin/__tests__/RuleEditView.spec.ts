@@ -114,6 +114,17 @@ function mountView() {
   });
 }
 
+/** The create page with a name, a condition and one action: ready to save. */
+async function filledView() {
+  const wrapper = mountView();
+  await flushPromises();
+  await wrapper.find('[data-test="rule-name"]').setValue('x');
+  await wrapper.find('[data-test="cel-editor"] textarea').setValue('true');
+  await wrapper.find('[data-test="rule-action-add"]').trigger('click');
+  await wrapper.find('[data-test="dialog-save"]').trigger('click');
+  return wrapper;
+}
+
 function unprocessable(errors: Record<string, string>) {
   const err = new AxiosError('422', '422');
   err.response = {
@@ -133,7 +144,7 @@ beforeEach(() => {
 });
 
 describe('RuleEditView (create)', () => {
-  it('creates a rule from the trigger form', async () => {
+  it('creates an effect from the trigger form and at least one action', async () => {
     state.createRule.mockResolvedValue({ id: 'r9', warnings: [] });
     const wrapper = mountView();
     await flushPromises();
@@ -144,6 +155,11 @@ describe('RuleEditView (create)', () => {
       .find('[data-test="cel-editor"] textarea')
       .setValue('subject.status == "not-satisfied"');
     await wrapper.find('[data-test="rule-for"]').setValue('15m');
+    // Without an action the API refuses the create: Save waits for one.
+    expect(save.attributes('disabled')).toBeDefined();
+    await wrapper.find('[data-test="rule-action-add"]').trigger('click');
+    await wrapper.find('[data-test="dialog-save"]').trigger('click');
+    expect(save.attributes('disabled')).toBeUndefined();
     await save.trigger('click');
     await flushPromises();
     expect(state.createRule).toHaveBeenCalledWith({
@@ -155,7 +171,11 @@ describe('RuleEditView (create)', () => {
         when: 'subject.status == "not-satisfied"',
         for: '15m',
       },
-      actions: [],
+      actions: [
+        expect.objectContaining({
+          effector: { agent: 'agent-notify', action: 'notify-platform' },
+        }),
+      ],
     });
     expect(state.push).toHaveBeenCalledWith({
       name: 'admin-effect-detail',
@@ -274,12 +294,75 @@ describe('RuleEditView (create)', () => {
     );
   });
 
+  it("drops a field's server error once it is edited, and the banner with the last", async () => {
+    state.createRule.mockRejectedValue(
+      unprocessable({
+        name: 'an effect named x exists',
+        'trigger.for': 'too long',
+      }),
+    );
+    const wrapper = await filledView();
+    await wrapper.find('[data-test="rule-for"]').setValue('15m');
+    await wrapper.find('[data-test="rule-save"]').trigger('click');
+    await flushPromises();
+    const form = () => wrapper.find('[data-test="rule-form"]').text();
+    expect(form()).toContain('an effect named x exists');
+    expect(form()).toContain('too long');
+    await wrapper.find('[data-test="rule-name"]').setValue('y');
+    expect(form()).not.toContain('an effect named x exists');
+    expect(wrapper.find('[data-test="rule-message"]').exists()).toBe(true);
+    // The For field's own check shows again once its server error is gone.
+    await wrapper.find('[data-test="rule-for"]').setValue('15 minutes');
+    expect(form()).not.toContain('too long');
+    expect(form()).toContain('Use a number and a unit');
+    expect(wrapper.find('[data-test="rule-message"]').exists()).toBe(false);
+  });
+
+  it('lists server errors no field shows in the banner', async () => {
+    state.createRule.mockRejectedValue(
+      unprocessable({ description: 'too long', trigger: 'unsupported' }),
+    );
+    const wrapper = await filledView();
+    await wrapper.find('[data-test="rule-save"]').trigger('click');
+    await flushPromises();
+    const other = wrapper.find('[data-test="rule-other-errors"]').text();
+    expect(other).toContain('description: too long');
+    expect(other).toContain('trigger: unsupported');
+  });
+
+  it('shows a bare actions error under the actions until one is added', async () => {
+    state.createRule.mockRejectedValue(
+      unprocessable({ actions: 'at least one action is required' }),
+    );
+    const wrapper = await filledView();
+    await wrapper.find('[data-test="rule-save"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-test="actions-error"]').text()).toBe(
+      'at least one action is required',
+    );
+    expect(wrapper.find('[data-test="rule-other-errors"]').exists()).toBe(
+      false,
+    );
+    await wrapper.find('[data-test="rule-action-add"]').trigger('click');
+    await wrapper.find('[data-test="dialog-save"]').trigger('click');
+    expect(wrapper.find('[data-test="actions-error"]').exists()).toBe(false);
+  });
+
+  it('accepts a 409 that names a field as a field error', async () => {
+    const conflict = unprocessable({ name: 'an effect named x exists' });
+    conflict.response!.status = 409;
+    state.createRule.mockRejectedValue(conflict);
+    const wrapper = await filledView();
+    await wrapper.find('[data-test="rule-save"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-test="rule-form"]').text()).toContain(
+      'an effect named x exists',
+    );
+  });
+
   it('shows any other failure as a message', async () => {
     state.createRule.mockRejectedValue(new Error('Network Error'));
-    const wrapper = mountView();
-    await flushPromises();
-    await wrapper.find('[data-test="rule-name"]').setValue('x');
-    await wrapper.find('[data-test="cel-editor"] textarea').setValue('true');
+    const wrapper = await filledView();
     await wrapper.find('[data-test="rule-save"]').trigger('click');
     await flushPromises();
     expect(wrapper.find('[data-test="rule-message"]').text()).toBe(
@@ -412,9 +495,12 @@ describe('RuleEditView (edit)', () => {
     );
   });
 
-  it('confirms before removing a saved action', async () => {
+  it('confirms before removing a saved action, and keeps the last one', async () => {
     state.params = { id: 'r1' };
-    state.getRule.mockResolvedValue(rule);
+    state.getRule.mockResolvedValue({
+      ...rule,
+      actions: [...rule.actions, { ...rule.actions[0], id: 'a2' }],
+    });
     const wrapper = mountView();
     await flushPromises();
     await wrapper.find('[data-test="rule-action-remove"]').trigger('click');
@@ -422,6 +508,12 @@ describe('RuleEditView (edit)', () => {
     await state.confirmRequire.mock.calls[0][0].accept();
     await flushPromises();
     expect(state.deleteAction).toHaveBeenCalledWith('r1', 'a1');
-    expect(wrapper.find('[data-test="actions-empty"]').exists()).toBe(true);
+    const rows = wrapper.findAll('[data-test="rule-action-row"]');
+    expect(rows).toHaveLength(1);
+    const remove = wrapper.find('[data-test="rule-action-remove"]');
+    expect(remove.attributes('disabled')).toBeDefined();
+    expect(remove.element.parentElement?.getAttribute('title')).toBe(
+      'An effect needs at least one action: disable or delete the effect instead',
+    );
   });
 });

@@ -279,10 +279,26 @@ const note = (p: ParamPanel) => panelNote(use(p), ctx.value);
 const setCount = computed(() => countSet(model.value));
 const lockedAll = computed(() => !!props.params?.locked?.includes('*'));
 
+// Server errors describe the values as they were sent: setting or resetting a parameter
+// drops its error (until the next server response), so its own checks show again.
+const dismissed = ref(new Set<string>());
+watch(
+  () => props.errors,
+  () => {
+    dismissed.value = new Set();
+  },
+);
+function dismiss(path: string) {
+  if (path in props.errors)
+    dismissed.value = new Set([...dismissed.value, path]);
+}
+
 /** Server errors win; client errors fill in. */
 const shownErrors = computed<FieldErrors>(() => ({
   ...checkParams(props.params, model.value),
-  ...props.errors,
+  ...Object.fromEntries(
+    Object.entries(props.errors).filter(([k]) => !dismissed.value.has(k)),
+  ),
 }));
 const errorCount = computed(() => Object.keys(shownErrors.value).length);
 
@@ -360,10 +376,12 @@ watch(
 );
 
 function set(path: string, value: unknown) {
+  dismiss(path);
   model.value = setPath(model.value, path, value);
 }
 
 function reset(path: string) {
+  dismiss(path);
   model.value = unsetPath(model.value, path);
 }
 </script>

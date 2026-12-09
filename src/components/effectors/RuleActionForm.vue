@@ -281,6 +281,14 @@
       :rule-kind="ruleKind"
       :repeat="fields.repeat.value"
     />
+
+    <ul
+      v-if="otherErrors.length"
+      class="text-sm text-red-500 space-y-0.5"
+      data-test="action-other-errors"
+    >
+      <li v-for="[key, msg] in otherErrors" :key="key">{{ key }}: {{ msg }}</li>
+    </ul>
   </div>
 </template>
 
@@ -363,10 +371,47 @@ const clientErrors = computed(() =>
   validateActionDraft(model.value, selected.value),
 );
 
+// ── Server errors ────────────────────────────────────────────────────────────────────
+// The API's errors describe the action as it was sent: editing a field drops its errors
+// (the params form does the same per parameter), so the field's own checks show again.
+
+/** The server error keys each draft field answers to. */
+const DRAFT_ERROR_KEYS: Partial<Record<keyof RuleActionDraft, string[]>> = {
+  agent: ['effector.agent', 'effector.action', 'effector'],
+  action: ['effector.agent', 'effector.action', 'effector'],
+  targetMode: ['target.identity', 'target.expr', 'target'],
+  identity: ['target.identity', 'target'],
+  expr: ['target.expr', 'target'],
+  delay: ['delay'],
+  repeat: ['repeat', 'max-repeats'],
+  maxRepeats: ['max-repeats'],
+  params: ['params'],
+};
+
+const dismissed = ref(new Set<string>());
+watch(
+  () => props.errors,
+  () => {
+    dismissed.value = new Set();
+  },
+);
+watch(model, (next, prev) => {
+  const keys = (Object.keys(DRAFT_ERROR_KEYS) as (keyof RuleActionDraft)[])
+    .filter((k) => next[k] !== prev[k])
+    .flatMap((k) => DRAFT_ERROR_KEYS[k] ?? []);
+  if (keys.length) dismissed.value = new Set([...dismissed.value, ...keys]);
+});
+
+const serverErrors = computed<FieldErrors>(() =>
+  Object.fromEntries(
+    Object.entries(props.errors).filter(([k]) => !dismissed.value.has(k)),
+  ),
+);
+
 /** Server errors win; client errors fill in. */
 const shownErrors = computed<FieldErrors>(() => ({
   ...clientErrors.value,
-  ...props.errors,
+  ...serverErrors.value,
 }));
 
 /** The API's `params.<path>` errors, keyed by path for the params form. */
@@ -376,9 +421,28 @@ const paramServerErrors = computed(() =>
 
 const pickerError = computed(
   () =>
-    props.errors['effector.agent'] ??
-    props.errors['effector.action'] ??
-    props.errors.effector,
+    serverErrors.value['effector.agent'] ??
+    serverErrors.value['effector.action'] ??
+    serverErrors.value.effector,
+);
+
+/** Keys a field of this form shows (parameters are the params form's). */
+const SHOWN_KEYS = new Set([
+  'effector.agent',
+  'effector.action',
+  'effector',
+  'target.identity',
+  'target.expr',
+  'delay',
+  'repeat',
+  'max-repeats',
+]);
+
+/** Server errors no field shows, such as a bare `target` or `params`. */
+const otherErrors = computed(() =>
+  Object.entries(serverErrors.value).filter(
+    ([k]) => !SHOWN_KEYS.has(k) && !k.startsWith('params.'),
+  ),
 );
 
 const identityPlaceholder = computed(
