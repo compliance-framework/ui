@@ -128,7 +128,18 @@
             :status="a.effectorStatus"
             :label="`webhook ${a.effectorStatus}`"
           />
-          <StatusTag :status="a.status" />
+          <!-- Whether an agent registers the action (not whether the targets pass). -->
+          <StatusTag
+            :status="a.status"
+            :label="a.status === 'ok' ? 'registered' : a.status"
+            data-test="preview-action-registration"
+          />
+          <StatusTag
+            v-if="rejectedCount(a)"
+            status="invalid"
+            :label="`${rejectedCount(a)} rejected`"
+            data-test="preview-action-rejected"
+          />
         </h3>
         <p class="text-xs text-gray-500 dark:text-slate-400 mb-2">
           <span v-if="a.cost">Target cost {{ formatCost(a.cost) }} · </span>
@@ -230,7 +241,11 @@ import JsonBlock from './JsonBlock.vue';
 import StatusTag from './StatusTag.vue';
 import { shortId } from './format';
 import { useRulePreview, type FieldErrors } from '@/composables/effectors';
-import type { PreviewCost, RuleInput } from '@/types/effectors';
+import type {
+  PreviewCost,
+  RuleInput,
+  RulePreviewAction,
+} from '@/types/effectors';
 
 const props = withDefaults(
   defineProps<{
@@ -256,6 +271,11 @@ watch(
 async function run() {
   await runPreview(props.input());
   emit('field-errors', fieldErrors.value);
+}
+
+/** Targets the action's schemes or patterns reject. */
+function rejectedCount(a: RulePreviewAction): number {
+  return a.targets.filter((t) => !t.allowed).length;
 }
 
 function formatCost(cost?: PreviewCost): string {

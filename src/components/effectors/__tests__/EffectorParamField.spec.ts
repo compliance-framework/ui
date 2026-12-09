@@ -31,7 +31,12 @@ describe('EffectorParamField', () => {
       { type: 'string', enum: ['short', 'detailed'] },
       { defaultValue: 'detailed' },
     );
-    expect(input(w).find('option').text()).toBe('Default (detailed)');
+    // The default is listed once, as "Default (…)".
+    expect(
+      input(w)
+        .findAll('option')
+        .map((o) => o.text()),
+    ).toEqual(['Default (detailed)', 'short']);
     await input(w).setValue('short');
     expect(w.emitted('set')).toEqual([['short']]);
     await input(w).setValue('');
@@ -128,5 +133,18 @@ describe('EffectorParamField', () => {
   it("says when a field can't be edited here", () => {
     const w = mountField({ type: 'array', items: { type: 'string' } });
     expect(w.text()).toContain("can't be edited here");
+  });
+
+  it('still lists the default value when the effect sets it explicitly', () => {
+    const w = mountField(
+      { type: 'string', enum: ['short', 'detailed'] },
+      { defaultValue: 'detailed', value: 'detailed' },
+    );
+    expect(
+      input(w)
+        .findAll('option')
+        .map((o) => o.text()),
+    ).toEqual(['Default (detailed)', 'short', 'detailed']);
+    expect((input(w).element as HTMLSelectElement).value).toBe('detailed');
   });
 });

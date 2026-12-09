@@ -49,7 +49,7 @@ describe('RuleActionForm', () => {
       'platform-notify',
     ]);
     expect(groups[0].text()).toContain(
-      'apply-branch-baseline — remediate-apply (state) · offline',
+      'platform-github / apply-branch-baseline — remediate-apply · offline',
     );
     await wrapper
       .find('[data-test="action-picker"]')
@@ -59,9 +59,10 @@ describe('RuleActionForm', () => {
       action: 'notify-platform',
       agentName: 'platform-notify',
     });
-    expect(wrapper.find('[data-test="action-details"]').text()).toContain(
-      'slack-channel:#platform-*',
-    );
+    const details = wrapper.find('[data-test="action-details"]').text();
+    expect(details).toContain('slack-channel:#platform-*');
+    expect(details).toContain('Agent platform-notify');
+    expect(details).toContain('kind notify');
     const hints = wrapper.find('[data-test="scheme-hints"]').text();
     expect(hints).toContain('slack-channel: channel name with #');
     expect(hints).toContain('Format: #[a-z0-9_-]+');
@@ -81,9 +82,9 @@ describe('RuleActionForm', () => {
     );
     await input.setValue('platform');
     expect(current(wrapper).identity).toBe('slack-channel:platform');
-    expect(
-      wrapper.find('[data-test="target-identity-error"]').text(),
-    ).toContain('must match #[a-z0-9_-]+ (channel name with #)');
+    expect(wrapper.find('[data-test="target-identity-error"]').text()).toBe(
+      'Enter a slack-channel value (channel name with #), e.g. #platform.',
+    );
     await input.setValue('#general');
     expect(
       wrapper.find('[data-test="target-identity-error"]').text(),
@@ -143,9 +144,11 @@ describe('RuleActionForm', () => {
         .map((o) => o.text());
     // The plugin declares three schemes; the action accepts one.
     expect(options()).toEqual(['slack-channel']);
+    // The scheme's example (#platform-alerts) isn't one the action takes (#ccf-*): the
+    // placeholder follows the action's include pattern.
     expect(
       wrapper.find('[data-test="target-value"]').attributes('placeholder'),
-    ).toBe('#platform-alerts');
+    ).toBe('#ccf-alerts');
     await wrapper.find('[data-test="target-value"]').setValue('#ccf-alerts');
     expect(current(wrapper).identity).toBe('slack-channel:#ccf-alerts');
     expect(wrapper.find('[data-test="target-identity-error"]').exists()).toBe(

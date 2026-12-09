@@ -138,6 +138,28 @@ export function humanize(key: string): string {
   return words ? words[0].toUpperCase() + words.slice(1) : key;
 }
 
+/**
+ * A parameter's path as the form titles it, joined with " › ": "Direct collaborators ›
+ * Enforce direct collaborators", "When it fires › Title". The `on` that holds the
+ * transitions is left out, as the form shows each transition as its own panel.
+ */
+export function paramLabel(
+  schema: ParamSchema | null | undefined,
+  path: string,
+): string {
+  const keys = split(path);
+  const parts: string[] = [];
+  keys.forEach((key, i) => {
+    const sub = keys.slice(0, i + 1).join('.');
+    const s = schemaAt(schema, sub);
+    if (sub === 'on' && !s?.title && keys.length > 2) return;
+    const transition =
+      i === 1 && keys[0] === 'on' ? TRANSITION_LABELS[key] : undefined;
+    parts.push(s?.title ?? transition ?? humanize(key));
+  });
+  return parts.join(' › ');
+}
+
 // ── The form's layout ─────────────────────────────────────────────────────────────────
 //
 // The rule builder shows the top-level parameters as one panel and each `on.<transition>`
@@ -314,8 +336,9 @@ export function effectiveValue(
 }
 
 /**
- * `x-ccf-depends-on`: the field shows only while its sibling toggle is on (the rule's
- * value, else the default). Its value is kept either way.
+ * `x-ccf-depends-on`: the field shows only while its sibling toggle is on, or, written
+ * `name=value`, while the sibling (an enum) is that value: the rule's value, else the
+ * default. Its value is kept either way.
  */
 export function isFieldShown(
   actionParams: EffectorActionParams | null | undefined,
@@ -324,9 +347,14 @@ export function isFieldShown(
 ): boolean {
   const dep = field.schema['x-ccf-depends-on'];
   if (!dep) return true;
-  return Boolean(
-    effectiveValue(actionParams, params, siblingPath(field.path, dep)),
+  const eq = dep.indexOf('=');
+  const name = eq < 0 ? dep : dep.slice(0, eq);
+  const sibling = effectiveValue(
+    actionParams,
+    params,
+    siblingPath(field.path, name),
   );
+  return eq < 0 ? Boolean(sibling) : sibling === dep.slice(eq + 1);
 }
 
 /** Whether a panel's transition can happen for the rule action. */

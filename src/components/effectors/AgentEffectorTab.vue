@@ -51,6 +51,18 @@
             </dt>
             <dd class="dark:text-slate-200" data-test="effector-deliveries">
               {{ deliverySummary }}
+              <span
+                v-if="effector.deliveries?.appliedFailed"
+                class="block font-medium text-red-600 dark:text-red-400"
+                data-test="effector-applied-failed"
+                >{{ effector.deliveries.appliedFailed }}
+                {{
+                  effector.deliveries.appliedFailed === 1
+                    ? 'instance'
+                    : 'instances'
+                }}
+                failed to apply</span
+              >
             </dd>
           </div>
         </dl>
@@ -306,11 +318,12 @@ watch(baseUrl, () => {
   serverBaseUrlError.value = undefined;
 });
 
+// What the numbers count: webhook calls the agent accepted (not whether the instances
+// they carried were applied; that is `appliedFailed`).
 const deliverySummary = computed(() => {
   const d = effector.value?.deliveries;
-  if (!d || !d.attempts) return 'None';
-  const pct = Math.round((d.delivered / d.attempts) * 1000) / 10;
-  return `${pct}% delivered (${d.delivered} of ${d.attempts}${d.failed ? `, ${d.failed} failed` : ''})`;
+  if (!d || !d.attempts) return 'No webhook calls';
+  return `Webhook calls accepted: ${d.delivered} of ${d.attempts}${d.failed ? `, ${d.failed} failed` : ''}`;
 });
 
 const usedBySummary = computed(() => {

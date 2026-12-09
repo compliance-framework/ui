@@ -390,7 +390,10 @@ export interface ParamSchema {
   'x-ccf-variables'?: { name: string; description?: string }[];
   /** On an object: its properties in display order (others follow, by name). */
   'x-ccf-order'?: string[];
-  /** On a field: a sibling boolean; the form shows the field only while it is on. */
+  /**
+   * On a field: a sibling boolean, and the form shows the field only while it is on; or
+   * `name=value`, and it shows while the sibling (an enum string) is that value.
+   */
   'x-ccf-depends-on'?: string;
 }
 
@@ -486,8 +489,16 @@ export interface AgentEffector {
   instances: AgentEffectorInstance[];
   actions: AgentEffectorAction[];
   usedBy: AgentEffectorRuleAction[];
-  /** Webhook attempts over the last 24 hours. */
-  deliveries: { attempts: number; delivered: number; failed: number };
+  /**
+   * Webhook calls over the last 24 hours: made, accepted by the agent and failed; and,
+   * from APIs that report it, effect instances whose last report was `failed`.
+   */
+  deliveries: {
+    attempts: number;
+    delivered: number;
+    failed: number;
+    appliedFailed?: number;
+  };
   deliveryKeys?: {
     kid: string;
     alg: string;

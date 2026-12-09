@@ -24,14 +24,11 @@
             <code class="break-all">{{ targetSummary(a) }}</code>
           </p>
           <p
-            v-if="a.delay || a.repeat || a.maxRepeats"
+            v-if="timingOf(a)"
             class="text-xs text-gray-500 dark:text-slate-400"
+            data-test="rule-action-timing"
           >
-            <span v-if="a.delay">Delay {{ a.delay }}</span>
-            <span v-if="a.repeat">
-              · Repeat every {{ a.repeat
-              }}<span v-if="a.maxRepeats">, up to {{ a.maxRepeats }}</span>
-            </span>
+            {{ timingOf(a) }}
           </p>
           <div
             v-if="paramLeaves(a.params).length"
@@ -41,13 +38,16 @@
             <span class="text-gray-500 dark:text-slate-400">Parameters:</span>
             <dl class="mt-0.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
               <template v-for="leaf in paramLeaves(a.params)" :key="leaf.path">
-                <dt>
-                  <code>{{ leaf.path }}</code>
+                <dt :title="leaf.path" data-test="rule-action-param-label">
+                  <template v-if="schemaOf(a)">{{
+                    paramLabel(schemaOf(a), leaf.path)
+                  }}</template>
+                  <code v-else>{{ leaf.path }}</code>
                 </dt>
                 <dd class="min-w-0">
                   <code
                     class="whitespace-pre-wrap break-all text-gray-800 dark:text-slate-200"
-                    >{{ formatParamValue(leaf.value) }}</code
+                    >{{ formatParamDisplay(leaf.value) }}</code
                   >
                 </dd>
               </template>
@@ -113,7 +113,8 @@ import SecondaryButton from '@/volt/SecondaryButton.vue';
 import TertiaryButton from '@/volt/TertiaryButton.vue';
 import StatusTag from './StatusTag.vue';
 import { targetSummary, type RuleActionDraft } from './drafts';
-import { formatParamValue, paramLeaves } from './params';
+import { formatParamValue, paramLabel, paramLeaves } from './params';
+import type { EffectorAction, ParamSchema } from '@/types/effectors';
 import { scopedFieldErrors, type FieldErrors } from '@/composables/effectors';
 
 const props = withDefaults(
@@ -128,9 +129,45 @@ const props = withDefaults(
     errors?: FieldErrors;
     /** A saved effect keeps its last action: removing it is disabled. */
     keepLast?: boolean;
+    /**
+     * The registered effector actions: their parameter schemas title the values. An action
+     * not among them shows its parameters by dotted key.
+     */
+    effectorActions?: EffectorAction[];
   }>(),
-  { editable: false, disabled: false, errors: () => ({}), keepLast: false },
+  {
+    editable: false,
+    disabled: false,
+    errors: () => ({}),
+    keepLast: false,
+    effectorActions: () => [],
+  },
 );
+
+function schemaOf(a: RuleActionDraft): ParamSchema | undefined {
+  return (
+    props.effectorActions.find(
+      (x) => x.agent === a.agent && x.name === a.action,
+    )?.params?.schema ?? undefined
+  );
+}
+
+/** Booleans as On/Off; everything else as the params form writes it. */
+function formatParamDisplay(v: unknown): string {
+  if (typeof v === 'boolean') return v ? 'On' : 'Off';
+  return formatParamValue(v);
+}
+
+/** "Delay 7d · Repeat every 24h, up to 3". */
+function timingOf(a: RuleActionDraft): string {
+  return [
+    a.delay && `Delay ${a.delay}`,
+    a.repeat &&
+      `Repeat every ${a.repeat}${a.maxRepeats ? `, up to ${a.maxRepeats}` : ''}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
 
 const LAST_ACTION_HINT =
   'An effect needs at least one action: disable or delete the effect instead';

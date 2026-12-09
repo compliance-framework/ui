@@ -2,7 +2,8 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import RuleActionList from '../RuleActionList.vue';
 import { draftFromAction } from '../drafts';
-import type { RuleAction } from '@/types/effectors';
+import { slackAction } from './fixtures';
+import type { EffectorAction, RuleAction } from '@/types/effectors';
 
 const fixed = {
   id: 'a1',
@@ -34,11 +35,15 @@ describe('RuleActionList', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0].text()).toContain('platform-notify / notify');
     expect(rows[0].text()).toContain('Target: slack-channel:#platform');
-    expect(rows[0].text()).toContain('Repeat every 24h, up to 3');
+    // No delay: no leading separator.
+    expect(rows[0].find('[data-test="rule-action-timing"]').text()).toBe(
+      'Repeat every 24h, up to 3',
+    );
+    // No schema known: the dotted keys; booleans as On/Off.
     expect(
       rows[0].find('[data-test="rule-action-params"]').text(),
     ).toMatchInlineSnapshot(
-      `"Parameters:show_labelsfalseon.repeated.textStill {{.Rule}}"`,
+      `"Parameters:show_labelsOffon.repeated.textStill {{.Rule}}"`,
     );
     // No agent name: the agent's ID; an expression target is labelled as one.
     expect(rows[1].text()).toContain('ag2 / protect');
@@ -112,5 +117,77 @@ describe('RuleActionList', () => {
     for (const b of two.findAll('[data-test="rule-action-remove"]')) {
       expect(b.attributes('disabled')).toBeUndefined();
     }
+  });
+
+  it('joins delay and repeat with a separator', () => {
+    const wrapper = mount(RuleActionList, {
+      props: {
+        actions: [draftFromAction({ ...fixed, delay: '7d', maxRepeats: 0 })],
+      },
+    });
+    expect(wrapper.find('[data-test="rule-action-timing"]').text()).toBe(
+      'Delay 7d · Repeat every 24h',
+    );
+  });
+
+  it("labels parameters with the schema's titles", () => {
+    const action: EffectorAction = {
+      ...slackAction,
+      agent: 'ag',
+      name: 'notify',
+      params: {
+        schema: {
+          type: 'object',
+          properties: {
+            show_labels: { type: 'boolean', title: 'Show labels' },
+            direct: {
+              type: 'object',
+              title: 'Direct collaborators',
+              properties: {
+                enforce: {
+                  type: 'boolean',
+                  title: 'Enforce direct collaborators',
+                },
+              },
+            },
+            on: {
+              type: 'object',
+              properties: {
+                repeated: {
+                  type: 'object',
+                  properties: { text: { type: 'string', title: 'Text' } },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const wrapper = mount(RuleActionList, {
+      props: {
+        actions: [
+          draftFromAction({
+            ...fixed,
+            params: {
+              show_labels: false,
+              direct: { enforce: true },
+              on: { repeated: { text: 'Still' } },
+            },
+          }),
+        ],
+        effectorActions: [action],
+      },
+    });
+    const labels = wrapper
+      .findAll('[data-test="rule-action-param-label"]')
+      .map((l) => l.text());
+    expect(labels).toEqual([
+      'Show labels',
+      'Direct collaborators › Enforce direct collaborators',
+      'On each reminder › Text',
+    ]);
+    expect(wrapper.find('[data-test="rule-action-params"]').text()).toContain(
+      'Direct collaborators › Enforce direct collaboratorsOn',
+    );
   });
 });

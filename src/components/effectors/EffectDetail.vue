@@ -30,7 +30,16 @@
       <dl class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
         <div>
           <dt class="text-xs text-gray-500 dark:text-slate-400">State</dt>
-          <dd><StatusTag :status="effect.state" /></dd>
+          <dd>
+            <StatusTag :status="effect.state" />
+            <p
+              v-if="settledButFailed(effect)"
+              class="mt-1 text-xs text-amber-700 dark:text-amber-400"
+              data-test="effect-failed-report"
+            >
+              {{ failedReportNote(effect) }}
+            </p>
+          </dd>
         </div>
         <div>
           <dt class="text-xs text-gray-500 dark:text-slate-400">
@@ -40,10 +49,10 @@
         </div>
         <div>
           <dt class="text-xs text-gray-500 dark:text-slate-400">
-            Generation (desired / applied)
+            Generation (last reported)
           </dt>
           <dd class="dark:text-slate-200" data-test="effect-generations">
-            {{ effect.generation }} / {{ effect.applied?.generation ?? '—' }}
+            {{ generationSummary(effect) }}
           </dd>
         </div>
         <div>
@@ -59,8 +68,18 @@
           </dd>
         </div>
         <div>
-          <dt class="text-xs text-gray-500 dark:text-slate-400">Held</dt>
-          <dd class="dark:text-slate-200">{{ effect.held ? 'Yes' : 'No' }}</dd>
+          <dt
+            class="text-xs text-gray-500 dark:text-slate-400"
+            :title="HELD_HELP"
+          >
+            Held by the agent
+          </dt>
+          <dd class="dark:text-slate-200" data-test="effect-held">
+            {{ effect.held ? 'Yes' : 'No' }}
+            <span class="block text-xs text-gray-500 dark:text-slate-400">{{
+              HELD_HELP
+            }}</span>
+          </dd>
         </div>
       </dl>
     </PageCard>
@@ -322,7 +341,15 @@ import PageCard from '@/components/PageCard.vue';
 import PrimaryButton from '@/volt/PrimaryButton.vue';
 import JsonBlock from './JsonBlock.vue';
 import StatusTag from './StatusTag.vue';
-import { formatAge, formatDateTime, shortId } from './format';
+import {
+  failedReportNote,
+  formatAge,
+  formatDateTime,
+  generationSummary,
+  HELD_HELP,
+  settledButFailed,
+  shortId,
+} from './format';
 import type {
   Effect,
   EffectDelivery,

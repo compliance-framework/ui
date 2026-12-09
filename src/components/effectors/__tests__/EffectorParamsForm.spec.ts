@@ -63,7 +63,6 @@ describe('EffectorParamsForm', () => {
     const style = field(w, 'on.activated.style').find('select');
     expect(style.findAll('option').map((o) => o.text())).toEqual([
       'Default (neutral)',
-      'neutral',
       'good',
       'bad',
       'warning',

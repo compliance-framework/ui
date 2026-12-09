@@ -69,7 +69,10 @@
         >
           Actions
         </h2>
-        <RuleActionList :actions="actionDrafts" />
+        <RuleActionList
+          :actions="actionDrafts"
+          :effector-actions="effectorActions"
+        />
       </PageCard>
 
       <PageCard>
@@ -112,10 +115,15 @@ import EffectTable from '@/components/effectors/EffectTable.vue';
 import StatusTag from '@/components/effectors/StatusTag.vue';
 import { draftFromAction } from '@/components/effectors/drafts';
 import { formatDateTime } from '@/components/effectors/format';
-import { errorMessage, useEffects, useRules } from '@/composables/effectors';
+import {
+  errorMessage,
+  useEffectorActions,
+  useEffects,
+  useRules,
+} from '@/composables/effectors';
 import { usePermissions } from '@/composables/usePermissions';
 import { ACTIONS, RESOURCES } from '@/constants/permissions';
-import type { Effect, Rule } from '@/types/effectors';
+import type { Effect, EffectorAction, Rule } from '@/types/effectors';
 
 const route = useRoute();
 const { can } = usePermissions();
@@ -123,6 +131,9 @@ const canUpdate = computed(() => can(RESOURCES.RULE, ACTIONS.UPDATE));
 
 const { getRule } = useRules();
 const { listRuleEffects } = useEffects();
+const { listEffectorActions } = useEffectorActions();
+// Their parameter schemas title the actions' values; without them the keys show.
+const effectorActions = shallowRef<EffectorAction[]>([]);
 
 const ruleId = computed(() => String(route.params.id));
 const rule = shallowRef<Rule>();
@@ -163,6 +174,15 @@ onMounted(async () => {
   } finally {
     loading.value = false;
   }
-  if (rule.value) await loadEffects();
+  if (rule.value) {
+    await Promise.all([
+      loadEffects(),
+      listEffectorActions()
+        .then((list) => {
+          effectorActions.value = list;
+        })
+        .catch(() => undefined),
+    ]);
+  }
 });
 </script>

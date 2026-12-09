@@ -1,4 +1,5 @@
 // Display helpers shared by the effector components.
+import type { Effect } from '@/types/effectors';
 
 export function formatDateTime(value?: string | null): string {
   if (!value) return '—';
@@ -25,3 +26,35 @@ export function formatAge(value?: string | null, now = Date.now()): string {
 export function shortId(id?: string | null): string {
   return id ? id.slice(0, 8) : '—';
 }
+
+/**
+ * An instance's generation against what the effector last reported (the API's applied
+ * generation is the last reported one, failed reports included): "up to date", or
+ * "generation 4, last reported 3 (applied)".
+ */
+export function generationSummary(effect: Effect): string {
+  const a = effect.applied;
+  if (a && a.generation === effect.generation && a.status === 'applied') {
+    return 'up to date';
+  }
+  return a
+    ? `generation ${effect.generation}, last reported ${a.generation} (${a.status})`
+    : `generation ${effect.generation}, not reported`;
+}
+
+/** Whether the instance looks settled but the effector's last report failed. */
+export function settledButFailed(effect: Effect): boolean {
+  return (
+    (effect.state === 'finished' || effect.state === 'active') &&
+    effect.applied?.status === 'failed'
+  );
+}
+
+/** The warning next to the state of an instance `settledButFailed`. */
+export function failedReportNote(effect: Effect): string {
+  const state = effect.state === 'finished' ? 'Finished' : 'Active';
+  return `${state}, but the effector's last report failed: nothing may have been applied.`;
+}
+
+export const HELD_HELP =
+  'The agent keeps this instance in its working set until it reports a final status for the current generation.';

@@ -58,7 +58,7 @@
       @change="onEnum(($event.target as HTMLSelectElement).value)"
     >
       <option value="">Default ({{ display(defaultValue) || 'none' }})</option>
-      <option v-for="opt in schema.enum" :key="opt" :value="opt">
+      <option v-for="opt in enumOptions" :key="opt" :value="opt">
         {{ opt }}
       </option>
     </select>
@@ -251,6 +251,14 @@ const kind = computed<Kind>(() => {
 });
 
 const variables = computed(() => props.schema['x-ccf-variables'] ?? []);
+
+// "Default (dry-run)" stands for the default: it isn't listed again, unless the rule sets
+// that value itself (so the select still shows it).
+const enumOptions = computed(() =>
+  (props.schema.enum ?? []).filter(
+    (o) => o !== props.defaultValue || (isSet.value && props.value === o),
+  ),
+);
 
 const selectedList = computed<string[]>(() => {
   const v = isSet.value ? props.value : props.defaultValue;

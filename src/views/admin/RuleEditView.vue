@@ -70,6 +70,7 @@
           :actions="actions"
           editable
           :keep-last="isEdit"
+          :effector-actions="effectorActions"
           :disabled="saving"
           :errors="fieldErrors"
           @add="openAction()"

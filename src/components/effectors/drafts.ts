@@ -229,9 +229,7 @@ export function checkIdentity(
     } catch {
       re = undefined; // Not expressible in JS: leave it to the API.
     }
-    if (re && !re.test(rest)) {
-      return `The value must match ${declared.valuePattern}${declared.description ? ` (${declared.description})` : ''}.`;
-    }
+    if (re && !re.test(rest)) return schemeValueHint(declared);
   }
   const { include, exclude } = action.targets;
   if (include.length && !include.some((p) => patternMatches(p, value))) {
@@ -311,6 +309,53 @@ export function constantIdentities(expr: string): string[] | undefined {
     else if (src[pos] !== ']') return undefined;
   }
   return pos === src.length - 1 && out.length ? out : undefined;
+}
+
+/**
+ * What a scheme's value should be, from its description and example: "Enter a Slack
+ * username, e.g. alice." (the pattern itself is shown as a hint next to the field).
+ */
+export function schemeValueHint(scheme: EffectorTargetScheme): string {
+  const d = scheme.description?.trim().replace(/\.$/, '');
+  // "A Slack username" reads as the object of "Enter"; other descriptions follow the
+  // scheme's name.
+  const what = !d
+    ? `a valid ${scheme.name} value`
+    : /^(a|an|the)\s/i.test(d)
+      ? d[0].toLowerCase() + d.slice(1)
+      : `a ${scheme.name} value (${d})`;
+  const example = scheme.example ? splitIdentity(scheme.example).value : '';
+  return `Enter ${what}${example ? `, e.g. ${example}` : ''}.`;
+}
+
+/** A target glob made concrete for a placeholder: `#ccf-*` → `#ccf-alerts`. */
+function sampleOfGlob(glob: string): string {
+  return glob.replace(/\\(.)|\*+|\?/g, (m, escaped?: string) =>
+    escaped !== undefined ? escaped : m === '?' ? 'x' : 'alerts',
+  );
+}
+
+/**
+ * An example identity for an action's scheme that the action accepts: the scheme's
+ * example when the action's `targets.include` allows it, else one made from the first
+ * include pattern for the scheme. Undefined when the action has neither.
+ */
+export function placeholderIdentity(
+  action: EffectorAction | undefined,
+  scheme: string | undefined,
+): string | undefined {
+  if (!action || !scheme) return undefined;
+  const example = acceptedSchemes(action).find(
+    (s) => s.name === scheme,
+  )?.example;
+  const include = action.targets.include.filter(
+    (p) => splitIdentity(p).scheme === scheme,
+  );
+  if (!include.length) return example;
+  if (example && include.some((p) => patternMatches(p, example))) {
+    return example;
+  }
+  return `${scheme}:${sampleOfGlob(splitIdentity(include[0]).value)}`;
 }
 
 /** A short description of an action's target: the identity or the expression. */

@@ -37,7 +37,9 @@ describe('EffectTable', () => {
     expect(row.text()).toContain('platform-notify / notify-platform');
     expect(row.text()).toContain('active');
     expect(row.text()).toContain('applied');
-    expect(row.find('[data-test="effect-generation"]').text()).toBe('4 / 3');
+    expect(row.find('[data-test="effect-generation"]').text()).toBe(
+      'generation 4, last reported 3 (applied)',
+    );
     expect(JSON.parse(row.find('a').attributes('data-to')!)).toEqual({
       name: 'admin-effect-instance',
       params: { id: 'r1', effectId: 'e1' },
@@ -88,5 +90,43 @@ describe('EffectTable', () => {
     expect(options).toEqual(['', 'pending', 'active', 'finished', 'inactive']);
     await wrapper.find('[data-test="effect-state-filter"]').setValue('pending');
     expect(wrapper.emitted('update:state')?.[0]).toEqual(['pending']);
+  });
+
+  it('says an instance is up to date, and flags a failed last report', () => {
+    const wrapper = mount(EffectTable, {
+      props: {
+        effects: [
+          {
+            ...effect,
+            id: 'e2',
+            generation: 3,
+            applied: { generation: 3, status: 'applied' },
+          },
+          {
+            ...effect,
+            id: 'e3',
+            state: 'finished',
+            generation: 3,
+            applied: { generation: 3, status: 'failed' },
+          },
+        ],
+      },
+      global: { stubs },
+    });
+    const rows = wrapper.findAll('[data-test="effect-row"]');
+    expect(rows[0].find('[data-test="effect-generation"]').text()).toBe(
+      'up to date',
+    );
+    expect(rows[0].find('[data-test="effect-failed-report"]').exists()).toBe(
+      false,
+    );
+    expect(rows[1].find('[data-test="effect-generation"]').text()).toBe(
+      'generation 3, last reported 3 (failed)',
+    );
+    expect(
+      rows[1].find('[data-test="effect-failed-report"]').attributes('title'),
+    ).toBe(
+      "Finished, but the effector's last report failed: nothing may have been applied.",
+    );
   });
 });

@@ -105,6 +105,13 @@ describe('RulePreview', () => {
     expect(summary).toContain('7 ms');
     expect(summary).toContain('2–9');
     expect(wrapper.text()).toContain('webhook pending-verify');
+    // Registration of the action, and the targets its checks reject.
+    expect(
+      wrapper.find('[data-test="preview-action-registration"]').text(),
+    ).toBe('degraded');
+    expect(wrapper.find('[data-test="preview-action-rejected"]').text()).toBe(
+      '1 rejected',
+    );
     expect(wrapper.text()).toContain('1 subject(s) resolved to no target');
     const targets = wrapper.findAll('[data-test="preview-target"]');
     expect(targets[0].attributes('data-allowed')).toBe('true');
@@ -176,5 +183,32 @@ describe('RulePreview', () => {
     expect(wrapper.find('[data-test="preview-invalid"]').exists()).toBe(false);
     // The parent keeps its errors: a reset reports nothing.
     expect(wrapper.emitted('field-errors')?.length).toBe(emitted);
+  });
+
+  it('calls a registered action "registered" and shows no rejected badge when all pass', async () => {
+    const action = body.data.actions[0];
+    respondWith(() => ({
+      body: {
+        data: {
+          ...body.data,
+          actions: [
+            {
+              ...action,
+              status: 'ok',
+              targets: action.targets.filter((t) => t.allowed),
+            },
+          ],
+        },
+      },
+    }));
+    const wrapper = mount(RulePreview, { props: { input: () => input } });
+    await wrapper.find('[data-test="preview-run"]').trigger('click');
+    await flushPromises();
+    expect(
+      wrapper.find('[data-test="preview-action-registration"]').text(),
+    ).toBe('registered');
+    expect(wrapper.find('[data-test="preview-action-rejected"]').exists()).toBe(
+      false,
+    );
   });
 });

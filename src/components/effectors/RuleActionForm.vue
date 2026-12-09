@@ -30,9 +30,8 @@
             :key="a.name"
             :value="keyOf(a.agent, a.name)"
           >
-            {{ a.name }} — {{ a.effect }} ({{ a.ruleKinds.join(', ') }}){{
-              a.fresh ? '' : ' · offline'
-            }}
+            {{ a.agentName || a.agent }} / {{ a.name }} — {{ a.effect
+            }}{{ a.fresh ? '' : ' · offline' }}
           </option>
         </optgroup>
       </select>
@@ -53,7 +52,8 @@
       >
         <p v-if="selected.description">{{ selected.description }}</p>
         <p>
-          Plugin <code>{{ selected.plugin }}</code> · kind
+          Agent <code>{{ selected.agentName || selected.agent }}</code> · plugin
+          <code>{{ selected.plugin }}</code> · kind
           <code>{{ selected.effect }}</code> · trigger kinds
           {{ selected.ruleKinds.join(', ') }}
           <StatusTag
@@ -306,7 +306,12 @@ import {
   scopedFieldErrors,
   type FieldErrors,
 } from '@/composables/effectors';
-import { acceptedSchemes, splitIdentity, type RuleActionDraft } from './drafts';
+import {
+  acceptedSchemes,
+  placeholderIdentity,
+  splitIdentity,
+  type RuleActionDraft,
+} from './drafts';
 import { countSet, hasParams, pruneParams } from './params';
 import { validateActionDraft } from './validate';
 import type { EffectorAction, RuleKind, RuleSource } from '@/types/effectors';
@@ -446,7 +451,10 @@ const otherErrors = computed(() =>
 );
 
 const identityPlaceholder = computed(
-  () => schemes.value[0]?.example ?? 'slack-channel:#platform',
+  () =>
+    placeholderIdentity(selected.value, schemes.value[0]?.name) ??
+    schemes.value[0]?.example ??
+    'slack-channel:#platform',
 );
 
 // ── Target: the scheme is picked from the schemes the action accepts ─────────────────
@@ -475,7 +483,7 @@ const schemeInfo = computed(() =>
 );
 
 const valuePlaceholder = computed(() => {
-  const ex = schemeInfo.value?.example;
+  const ex = placeholderIdentity(selected.value, currentScheme.value);
   return ex ? splitIdentity(ex).value : 'value';
 });
 

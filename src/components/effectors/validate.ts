@@ -39,7 +39,7 @@ export function validateActionDraft(
   if (draft.maxRepeats != null && draft.maxRepeats < 0) {
     errors['max-repeats'] = 'Must not be negative.';
   } else if (draft.maxRepeats && !draft.repeat.trim()) {
-    errors['max-repeats'] = 'Max repeats needs repeat.';
+    errors['max-repeats'] = 'Set Repeat to use Max repeats.';
   }
   // Parameters are checked only against a registered action; the API checks them anyway.
   if (action) {

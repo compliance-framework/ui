@@ -158,7 +158,7 @@ describe('AgentEffectorTab', () => {
       JSON.stringify({ name: 'admin-effect-detail', params: { id: 'r1' } }),
     );
     expect(wrapper.find('[data-test="effector-deliveries"]').text()).toBe(
-      '99.8% delivered (998 of 1000, 2 failed)',
+      'Webhook calls accepted: 998 of 1000, 2 failed',
     );
   });
 
@@ -302,5 +302,35 @@ describe('AgentEffectorTab', () => {
     expect(error().text()).toBe('must use https');
     await input.setValue('https://agent.example/other');
     expect(error().exists()).toBe(false);
+  });
+
+  it('says how many instances failed to apply when the API reports it', async () => {
+    state.getAgentEffector.mockResolvedValue(
+      view({
+        deliveries: { attempts: 7, delivered: 7, failed: 0, appliedFailed: 2 },
+      }),
+    );
+    const wrapper = mountTab();
+    await flushPromises();
+    const d = wrapper.find('[data-test="effector-deliveries"]');
+    expect(d.text()).toContain('Webhook calls accepted: 7 of 7');
+    expect(d.text()).not.toContain('failed,');
+    expect(wrapper.find('[data-test="effector-applied-failed"]').text()).toBe(
+      '2 instances failed to apply',
+    );
+  });
+
+  it('says when there were no webhook calls, without applied failures', async () => {
+    state.getAgentEffector.mockResolvedValue(
+      view({ deliveries: { attempts: 0, delivered: 0, failed: 0 } }),
+    );
+    const wrapper = mountTab();
+    await flushPromises();
+    expect(wrapper.find('[data-test="effector-deliveries"]').text()).toBe(
+      'No webhook calls',
+    );
+    expect(wrapper.find('[data-test="effector-applied-failed"]').exists()).toBe(
+      false,
+    );
   });
 });
