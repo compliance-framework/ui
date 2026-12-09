@@ -4,3 +4,6 @@ lisa-addressed:
 lisa-design:
 - src/volt/Dialog.vue is edited (aria-labels only) as the spec explicitly allows for the dialog a11y fix; UI-VOLT-001 does not apply.
 - One PR over the size limit (size-exception label): the spec asks for a single PR with one commit per section; about half the diff is tests.
+
+lisa-selfreview:
+pass 2 (strict): approve, no findings. Gate (make reviewable) and vite build pass at HEAD.
