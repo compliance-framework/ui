@@ -154,10 +154,10 @@ import {
   type RuleFormModel,
 } from '@/components/effectors/drafts';
 import {
+  actionIndexOf,
   errorMessage,
   fieldErrorsOf,
   scopedFieldErrors,
-  statusOf,
   useEffectorActions,
   useRuleActions,
   useRules,
@@ -280,8 +280,18 @@ function previewInput() {
   return ruleInputFrom(form.value, actions.value);
 }
 
-// Keys of the last save's 409 (a duplicate name): the preview doesn't check them, so a
-// preview neither reports nor clears them; editing the field does.
+/** Whether a preview can report `key`: it validates only the trigger and the actions. */
+function previewReports(key: string): boolean {
+  return (
+    key === 'trigger' ||
+    key.startsWith('trigger.') ||
+    actionIndexOf(key) !== undefined
+  );
+}
+
+// Keys of the last save's errors that a preview can't report (`name`, `description`,
+// `enabled`, the bare `actions`): a preview neither reports nor clears them; editing the
+// field does.
 const saveOnlyKeys = shallowRef<string[]>([]);
 
 /** A preview that reached validation: its errors replace all but the save-only ones. */
@@ -298,13 +308,11 @@ function withoutActionAnswered(
   errors: FieldErrors,
   index: number | undefined,
 ): FieldErrors {
-  const own = (k: string) =>
-    index !== undefined &&
-    (k === `actions[${index}]` ||
-      k.startsWith(`actions[${index}].`) ||
-      k.startsWith(`actions[${index}][`));
   return Object.fromEntries(
-    Object.entries(errors).filter(([k]) => k !== 'actions' && !own(k)),
+    Object.entries(errors).filter(
+      ([k]) =>
+        k !== 'actions' && (index === undefined || actionIndexOf(k) !== index),
+    ),
   );
 }
 
@@ -378,7 +386,9 @@ async function save() {
     const fields = fieldErrorsOf(error);
     if (fields) {
       fieldErrors.value = fields;
-      if (statusOf(error) === 409) saveOnlyKeys.value = Object.keys(fields);
+      saveOnlyKeys.value = Object.keys(fields).filter(
+        (k) => !previewReports(k),
+      );
     } else {
       message.value = errorMessage(error, 'Failed to save the effect.');
     }

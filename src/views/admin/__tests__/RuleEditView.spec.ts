@@ -385,6 +385,36 @@ describe('RuleEditView (create)', () => {
     expect(wrapper.find('[data-test="rule-message"]').exists()).toBe(false);
   });
 
+  it("keeps a save's 422 name error through previews, which replace only trigger and action errors", async () => {
+    state.createRule.mockRejectedValue(
+      unprocessable({
+        name: 'a rule named "x" already exists',
+        'trigger.when': 'line 1, col 1: stale when',
+      }),
+    );
+    const wrapper = await filledView();
+    await wrapper.find('[data-test="rule-save"]').trigger('click');
+    await flushPromises();
+    const preview = wrapper.findComponent({ name: 'RulePreview' });
+    const form = () => wrapper.find('[data-test="rule-form"]').text();
+    expect(form()).toContain('stale when');
+    preview.vm.$emit('field-errors', {});
+    await flushPromises();
+    expect(form()).toContain('a rule named "x" already exists');
+    expect(form()).not.toContain('stale when');
+    expect(wrapper.find('[data-test="rule-message"]').exists()).toBe(true);
+    preview.vm.$emit('field-errors', { 'trigger.when': 'line 1, col 1: bad' });
+    await flushPromises();
+    expect(form()).toContain('a rule named "x" already exists');
+    expect(wrapper.find('[data-test="cel-errors"]').text()).toContain('bad');
+    // Editing the name still answers it.
+    await wrapper.find('[data-test="rule-name"]').setValue('y');
+    preview.vm.$emit('field-errors', {});
+    await flushPromises();
+    expect(form()).not.toContain('a rule named "x" already exists');
+    expect(wrapper.find('[data-test="rule-message"]').exists()).toBe(false);
+  });
+
   it("keeps a later draft's errors on its row when an earlier draft is removed", async () => {
     state.createRule.mockRejectedValue(
       unprocessable({ 'actions[1].target.identity': 'second is bad' }),

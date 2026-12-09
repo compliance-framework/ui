@@ -16,6 +16,7 @@ export {
   withoutFieldErrors,
   withoutActionErrors,
   statusOf,
+  actionIndexOf,
   type FieldErrors,
 } from './errors';
 export {

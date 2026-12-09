@@ -9,6 +9,7 @@ import {
   scopedFieldErrors,
   errorMessage,
   withoutActionErrors,
+  actionIndexOf,
   withoutFieldErrors,
 } from '../errors';
 import { resetApiMock, respondWith, sent } from './apiMock';
@@ -412,5 +413,13 @@ describe('errors', () => {
       'actions[1].params.channel': 'd',
       'actions[11].delay': 'e',
     });
+  });
+
+  it('reads the action index of an actions[i] key', () => {
+    expect(actionIndexOf('actions[0]')).toBe(0);
+    expect(actionIndexOf('actions[12].target.identity')).toBe(12);
+    expect(actionIndexOf('actions[3][1]')).toBe(3);
+    expect(actionIndexOf('actions')).toBeUndefined();
+    expect(actionIndexOf('trigger.when')).toBeUndefined();
   });
 });

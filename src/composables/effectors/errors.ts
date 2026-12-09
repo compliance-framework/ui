@@ -20,8 +20,8 @@ export function statusOf(error: unknown): number | undefined {
 }
 
 /**
- * The field errors of a 422, or of a 409 that names fields (a duplicate `name`), or
- * undefined for any other failure. A 409 that only carries `body` is a message.
+ * The field errors of a 422, or of a 409 that names fields, or undefined for any other
+ * failure. A 409 that only carries `body` is a message.
  */
 export function fieldErrorsOf(error: unknown): FieldErrors | undefined {
   const status = statusOf(error);
@@ -77,6 +77,12 @@ export function scopedFieldErrors(
 }
 
 const ACTION_KEY = /^actions\[(\d+)\](.*)$/;
+
+/** The action an `actions[i]…` key belongs to (`i`), or undefined for any other key. */
+export function actionIndexOf(key: string): number | undefined {
+  const m = ACTION_KEY.exec(key);
+  return m ? Number(m[1]) : undefined;
+}
 
 /**
  * `errors` after action `removed` is taken out of the list: its own `actions[removed]…`
