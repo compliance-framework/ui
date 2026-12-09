@@ -1,0 +1,2 @@
+lisa-design:
+Dropped D9 (x-ccf-depends-on name=value) at the maintainer's request; isFieldShown back to the bare-sibling truthy check.
