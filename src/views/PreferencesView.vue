@@ -188,24 +188,6 @@
               </div>
             </div>
           </div>
-
-          <div
-            v-if="updateError"
-            class="mt-4 p-4 bg-red-50 dark:bg-red-900/20 rounded-lg"
-          >
-            <p class="text-sm text-red-800 dark:text-red-200">
-              {{ updateError }}
-            </p>
-          </div>
-
-          <div
-            v-if="updateSuccess"
-            class="mt-4 p-4 bg-green-50 dark:bg-green-900/20 rounded-lg"
-          >
-            <p class="text-sm text-green-800 dark:text-green-200">
-              Preferences updated successfully!
-            </p>
-          </div>
         </div>
       </PageCard>
 
@@ -247,7 +229,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, onUnmounted, watch } from 'vue';
+import { computed, ref, onMounted, watch } from 'vue';
+import { useToast } from 'primevue/usetoast';
 import { useAuthenticatedInstance } from '@/composables/axios';
 import type { CCFUser } from '@/stores/types';
 import PageHeader from '@/components/PageHeader.vue';
@@ -375,10 +358,8 @@ const lastSavedPreferences = ref<SubscriptionsPreferencesPayload>({
     risk_notifications: [],
   },
 });
-const updateError = ref<string | null>(null);
-const updateSuccess = ref(false);
+const toast = useToast();
 const loadError = ref<string | null>(null);
-const successTimeoutId = ref<number | null>(null);
 let notificationUpdateQueue: Promise<void> = Promise.resolve();
 let pendingNotificationUpdateOptions: UpdateNotificationPreferencesOptions | null =
   null;
@@ -529,13 +510,6 @@ const performNotificationPreferencesUpdate = async (
   const { silent = false } = options;
 
   updating.value = true;
-  updateError.value = null;
-  updateSuccess.value = false;
-
-  if (successTimeoutId.value) {
-    clearTimeout(successTimeoutId.value);
-    successTimeoutId.value = null;
-  }
 
   const payload = buildNotificationPreferencesPayload();
 
@@ -551,16 +525,24 @@ const performNotificationPreferencesUpdate = async (
       },
     };
 
+    // A toast rather than an inline banner: toggling a banner on every channel change
+    // shifted the page layout.
     if (!silent) {
-      updateSuccess.value = true;
-      // Hide success message after 3 seconds
-      successTimeoutId.value = window.setTimeout(() => {
-        updateSuccess.value = false;
-      }, 3000);
+      toast.add({
+        severity: 'success',
+        summary: 'Preferences Updated',
+        detail: 'Your notification preferences have been saved.',
+        life: 3000,
+      });
     }
   } catch (error) {
     console.error('Error updating notification preferences:', error);
-    updateError.value = 'Failed to update preferences. Please try again.';
+    toast.add({
+      severity: 'error',
+      summary: 'Error Updating Preferences',
+      detail: 'Failed to update preferences. Please try again.',
+      life: 3000,
+    });
 
     revertToLastSavedNotificationPreferences();
   } finally {
@@ -810,11 +792,5 @@ watch([slackStatusLoading, canSelectSlackAlertChannel], () => {
 
 onMounted(() => {
   loadUserData();
-});
-
-onUnmounted(() => {
-  if (successTimeoutId.value) {
-    clearTimeout(successTimeoutId.value);
-  }
 });
 </script>
