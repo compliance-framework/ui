@@ -1,0 +1,3 @@
+lisa-design:
+- Save errors a preview can't report (`name`, `description`, `enabled`, bare `actions`) survive previews whatever the save's status; a preview replaces only `trigger`/`trigger.*` and `actions[i]…` keys. The API reports duplicate/empty names as 422 `name` (api#646); 409-with-field-errors stays generic handling, not the duplicate-name path. Supersedes the 409-only save-only keys.
+- RuleActionDialog's root has tabindex -1 (via the Volt `theme` prop, merged with the defaults) so clicks on non-focusable content keep focus in the dialog and its root @keydown still sees Escape.
