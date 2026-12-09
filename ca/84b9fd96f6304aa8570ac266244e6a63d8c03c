@@ -1,0 +1,16 @@
+lisa-design:
+- Rename is user-visible only: API types, composables, files (Rule*.vue), the `rule` permission resource and API paths keep their names. Routes moved to /admin/effects/* with old /admin/rules/* paths kept as named redirects (vue-router carries params when the redirect has no path).
+- An effector action's `effect` field is labelled "Kind" everywhere so "effect" names only the user's trigger+actions; rule kinds are "Trigger kinds" ("Not used by state/event triggers").
+- CodeEditor's new props (tabMovesFocus, lineWrapping, gutters=auto) are opt-in and read at mount; only CelEditor turns them on. YAML/agent-config editors keep indentWithTab and the old keepEscape behaviour (they need Esc for tab-focus mode).
+- With tabMovesFocus, Escape is stopped only while a completion is open (Prec.highest handler sees it before the completion keymap closes it); otherwise it propagates so dialogs close.
+- gutters=auto is driven by a StateField + transactionExtender reconfiguring a compartment in the same transaction (no dispatch inside an update listener).
+- Selection colour: our selectors carry 7 classes (.cm-editor, .cm-layer.cm-selectionLayer) to beat CM's 6-class base-theme selector regardless of stylesheet order; active line is translucent because it is drawn above the selection layer and an opaque one hid selections within the line.
+- Stale server errors are dismissed client-side (RuleEditView removes keys from fieldErrors; RuleActionForm/EffectorParamsForm keep a `dismissed` set reset whenever the `errors` prop changes) instead of re-validating on the server.
+- RulePreview emits `field-errors` only after a run (not on reset), so an edit that resets the preview never wipes the page's save errors.
+- 409 is read as field errors only when its `errors` has a key other than `body` (duplicate name); body-only 409s stay messages (agent delete conflict uses errors.rules via rulesFromConflict, untouched).
+- Constant target expressions: a small CEL string/list-literal reader (simple escapes only); raw/triple-quoted/bytes literals and anything non-literal are not treated as constants and left to the preview/API.
+- Base URL check is client-side UX only (absolute http/https, host, no query/fragment/userinfo); https-only stays the API's call since it may allow insecure webhooks.
+- Target error wording: description with a leading article is used as-is ("Enter a Slack username, e.g. alice."); otherwise "Enter a <scheme> value (<description>), e.g. <example>."
+- Param labels skip an untitled `on` segment and use TRANSITION_LABELS for untitled transitions, matching how the params form shows them.
+- Enum params hide the default option unless the effect explicitly sets that value (so the select can still show it).
+- Last-action Remove is disabled (title tooltip on a wrapper span; disabled buttons get no hover) rather than using the v-tooltip directive, to avoid directive registration in component tests.
