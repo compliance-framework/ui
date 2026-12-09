@@ -1,0 +1,2 @@
+lisa-addressed:
+- self-review pass 1: UI-COMP-001 tooltip text moved to src/config/tooltips.ts ('effect.actions.keepLast', 'effect.instance.held'); CORE-STYLE-001 isUpToDate() helper in format.ts used by EffectTable and generationSummary. CORE-SIZE-001 handled at PR creation with the size-exception label.
