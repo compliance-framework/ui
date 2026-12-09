@@ -315,6 +315,12 @@ function matchingSection(): ActiveSection | undefined {
 // "New Catalog", never registered as a nav child) would otherwise match nothing and blank
 // the highlight out from under the user — at either level — even though they haven't left
 // that item.
+//
+// The exception is pages reached from the header rather than the sidebar (the system
+// selector's SSP list and editor, the profile menu's Preferences and My Tasks). Landing on
+// one of those means the user has left the sidebar, so the highlight is cleared instead.
+const OFF_NAV_ROUTES = ['system-security-plans', 'preferences', 'my-tasks'];
+
 const activeSection = ref<ActiveSection>(matchingSection() ?? {});
 watch(
   () => route.fullPath,
@@ -322,6 +328,8 @@ watch(
     const matched = matchingSection();
     if (matched !== undefined) {
       activeSection.value = matched;
+    } else if (OFF_NAV_ROUTES.some((name) => routeIsUnder(name))) {
+      activeSection.value = {};
     }
   },
 );

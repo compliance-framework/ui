@@ -37,7 +37,9 @@ const routeNames = [
   'inventory:index',
   'lineage',
   'logout',
+  'my-tasks',
   'plan-of-action-and-milestones',
+  'preferences',
   'profile-list',
   'risks:index',
   'system-security-plans',
@@ -70,6 +72,12 @@ function createTestRouter() {
       {
         path: '/system/components',
         name: 'system:components',
+        component: { template: '<div />' },
+      },
+      // An SSP editor page, reached from the SSP list rather than the sidebar.
+      {
+        path: '/system-security-plans/:id',
+        name: 'system-security-plan-overview',
         component: { template: '<div />' },
       },
       // Flat siblings of 'catalog-list', not themselves nav items — matches the real
@@ -227,4 +235,40 @@ describe('LeftSideNav active-section persistence', () => {
     expect(findLink('system:overview')?.props('active')).toBe(false);
     expect(findLink('evidence:index')?.props('active')).toBe(false);
   });
+
+  it.each([
+    ['preferences', {}],
+    ['my-tasks', {}],
+    ['system-security-plans', {}],
+    ['system-security-plan-overview', { id: 'some-uuid' }],
+  ])(
+    'clears the highlight on %s, which is reached from the header, not the sidebar',
+    async (name, params) => {
+      const router = createTestRouter();
+      await router.push({ name: 'risks:index' });
+      await router.isReady();
+
+      const wrapper = mountNav(router);
+      const findLink = (routeName: string) =>
+        wrapper
+          .findAllComponents(SideNavLink)
+          .find(
+            (link) =>
+              (link.props('to') as { name?: string } | undefined)?.name ===
+              routeName,
+          );
+
+      expect(findLink('risks:index')?.props('active')).toBe(true);
+
+      await router.push({ name, params });
+      await wrapper.vm.$nextTick();
+
+      expect(findLink('risks:index')?.props('active')).toBe(false);
+      expect(
+        wrapper
+          .findAllComponents(SideNavLink)
+          .some((link) => link.props('active')),
+      ).toBe(false);
+    },
+  );
 });
