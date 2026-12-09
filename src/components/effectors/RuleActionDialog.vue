@@ -1,9 +1,13 @@
 <template>
   <Dialog
-    v-model:visible="visible"
+    :visible="visible"
     modal
     :header="isNew ? 'Add action' : 'Edit action'"
     class="w-full max-w-3xl"
+    :close-on-escape="false"
+    data-test="action-dialog"
+    @update:visible="(v: boolean) => (v ? (visible = true) : requestClose())"
+    @keydown="onKeydown"
   >
     <form class="space-y-6 p-1" @submit.prevent="save">
       <RuleActionForm
@@ -35,6 +39,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useConfirm } from 'primevue/useconfirm';
 import Dialog from '@/volt/Dialog.vue';
 import PrimaryButton from '@/volt/PrimaryButton.vue';
 import SecondaryButton from '@/volt/SecondaryButton.vue';
@@ -71,6 +76,8 @@ const props = withDefaults(
 const emit = defineEmits<{ save: [draft: RuleActionDraft] }>();
 
 const draft = ref<RuleActionDraft>(emptyActionDraft());
+/** The draft as the dialog opened, to tell whether there is anything to lose. */
+const openedWith = ref('');
 const isNew = computed(() => !props.action);
 
 const hasClientErrors = computed(() => {
@@ -83,10 +90,45 @@ const hasClientErrors = computed(() => {
 watch(
   visible,
   (open) => {
-    if (open) draft.value = { ...(props.action ?? emptyActionDraft()) };
+    if (!open) return;
+    draft.value = { ...(props.action ?? emptyActionDraft()) };
+    openedWith.value = JSON.stringify(draft.value);
   },
   { immediate: true },
 );
+
+const confirm = useConfirm();
+
+// Escape (also from a CEL editor, where it leaves the field like in any input) and the ×
+// close the dialog, after confirming when the draft was changed. Cancel discards directly.
+// The Dialog's own closeOnEscape listens on the document, where a confirm's Escape would
+// reach it too, so Escape is handled here, on the dialog.
+function requestClose() {
+  if (JSON.stringify(draft.value) === openedWith.value) {
+    visible.value = false;
+    return;
+  }
+  confirm.require({
+    header: 'Discard action changes?',
+    message:
+      'Your changes to this action have not been saved and will be lost.',
+    rejectProps: {
+      label: 'Keep editing',
+      severity: 'secondary',
+      outlined: true,
+    },
+    acceptProps: { label: 'Discard', severity: 'danger' },
+    accept: () => {
+      visible.value = false;
+    },
+  });
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || event.isComposing) return;
+  event.preventDefault();
+  requestClose();
+}
 
 function save() {
   if (hasClientErrors.value) return;
