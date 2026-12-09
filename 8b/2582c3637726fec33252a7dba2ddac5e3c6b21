@@ -1,2 +1,6 @@
 lisa-addressed:
 - self-review pass 1: UI-COMP-001 tooltip text moved to src/config/tooltips.ts ('effect.actions.keepLast', 'effect.instance.held'); CORE-STYLE-001 isUpToDate() helper in format.ts used by EffectTable and generationSummary. CORE-SIZE-001 handled at PR creation with the size-exception label.
+
+lisa-design:
+- src/volt/Dialog.vue is edited (aria-labels only) as the spec explicitly allows for the dialog a11y fix; UI-VOLT-001 does not apply.
+- One PR over the size limit (size-exception label): the spec asks for a single PR with one commit per section; about half the diff is tests.
