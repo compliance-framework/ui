@@ -71,6 +71,12 @@ export const TOOLTIPS = {
   'agents.config.plugin.configKeyCase':
     "The agent lowercases and dot-splits keys that come from its file, and globs match case-sensitively; this key may not match the file's key",
 
+  // Effectors
+  'effect.actions.keepLast':
+    'An effect needs at least one action: disable or delete the effect instead',
+  'effect.instance.held':
+    'The agent keeps this instance in its working set until it reports a final status for the current generation.',
+
   // Add more tooltips here as needed
   // 'feature.name': 'Tooltip text here',
 } as const;

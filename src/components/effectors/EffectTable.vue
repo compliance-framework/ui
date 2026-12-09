@@ -100,7 +100,7 @@
             <td
               class="p-2 text-xs"
               :class="
-                generationSummary(e) === 'up to date'
+                isUpToDate(e)
                   ? 'text-gray-600 dark:text-slate-400'
                   : 'text-amber-700 dark:text-amber-400'
               "
@@ -128,6 +128,7 @@ import {
   failedReportNote,
   formatAge,
   generationSummary,
+  isUpToDate,
   settledButFailed,
 } from './format';
 import type { Effect, RuleAction } from '@/types/effectors';

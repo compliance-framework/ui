@@ -109,6 +109,7 @@
 // A rule's actions with their status. Adding, editing and removing are emitted: on a saved
 // rule each is its own request (actions are resources); on a new rule they are drafts.
 import { computed } from 'vue';
+import { TOOLTIPS } from '@/config/tooltips';
 import SecondaryButton from '@/volt/SecondaryButton.vue';
 import TertiaryButton from '@/volt/TertiaryButton.vue';
 import StatusTag from './StatusTag.vue';
@@ -169,8 +170,7 @@ function timingOf(a: RuleActionDraft): string {
     .join(' · ');
 }
 
-const LAST_ACTION_HINT =
-  'An effect needs at least one action: disable or delete the effect instead';
+const LAST_ACTION_HINT = TOOLTIPS['effect.actions.keepLast'];
 
 const isLastKept = computed(() => props.keepLast && props.actions.length === 1);
 

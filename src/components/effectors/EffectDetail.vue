@@ -346,15 +346,17 @@ import {
   formatAge,
   formatDateTime,
   generationSummary,
-  HELD_HELP,
   settledButFailed,
   shortId,
 } from './format';
+import { TOOLTIPS } from '@/config/tooltips';
 import type {
   Effect,
   EffectDelivery,
   EffectHistoryEntry,
 } from '@/types/effectors';
+
+const HELD_HELP = TOOLTIPS['effect.instance.held'];
 
 const props = withDefaults(
   defineProps<{

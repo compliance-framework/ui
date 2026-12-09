@@ -27,16 +27,20 @@ export function shortId(id?: string | null): string {
   return id ? id.slice(0, 8) : '—';
 }
 
+/** The effector reported the instance's current generation as applied. */
+export function isUpToDate(effect: Effect): boolean {
+  const a = effect.applied;
+  return !!a && a.generation === effect.generation && a.status === 'applied';
+}
+
 /**
  * An instance's generation against what the effector last reported (the API's applied
  * generation is the last reported one, failed reports included): "up to date", or
  * "generation 4, last reported 3 (applied)".
  */
 export function generationSummary(effect: Effect): string {
+  if (isUpToDate(effect)) return 'up to date';
   const a = effect.applied;
-  if (a && a.generation === effect.generation && a.status === 'applied') {
-    return 'up to date';
-  }
   return a
     ? `generation ${effect.generation}, last reported ${a.generation} (${a.status})`
     : `generation ${effect.generation}, not reported`;
@@ -55,6 +59,3 @@ export function failedReportNote(effect: Effect): string {
   const state = effect.state === 'finished' ? 'Finished' : 'Active';
   return `${state}, but the effector's last report failed: nothing may have been applied.`;
 }
-
-export const HELD_HELP =
-  'The agent keeps this instance in its working set until it reports a final status for the current generation.';
