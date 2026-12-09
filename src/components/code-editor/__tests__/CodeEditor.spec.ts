@@ -142,4 +142,175 @@ describe('CodeEditor (CodeMirror 6)', () => {
     expect(wrapper.emitted('update:modelValue')).toBeUndefined();
     wrapper.unmount();
   });
+
+  describe('tabMovesFocus (one-line expressions)', () => {
+    type View = import('@codemirror/view').EditorView;
+    const viewOf = (w: { vm: unknown }) => (w.vm as { view: View }).view;
+    const key = (k: string, init: KeyboardEventInit = {}) =>
+      new KeyboardEvent('keydown', { key: k, bubbles: true, ...init });
+
+    it('leaves Tab to the browser, so focus moves on', async () => {
+      const { runScopeHandlers } = await import('@codemirror/view');
+      const plain = mountEditor({ modelValue: 'a' });
+      const cel = mountEditor({
+        modelValue: 'a',
+        language: 'cel',
+        tabMovesFocus: true,
+      });
+      // Where Tab indents, the editor takes the key; with tabMovesFocus nothing binds it.
+      expect(runScopeHandlers(viewOf(plain), key('Tab'), 'editor')).toBe(true);
+      expect(runScopeHandlers(viewOf(cel), key('Tab'), 'editor')).toBe(false);
+      expect(
+        runScopeHandlers(viewOf(cel), key('Tab', { shiftKey: true }), 'editor'),
+      ).toBe(false);
+      expect(viewOf(cel).state.doc.toString()).toBe('a');
+      plain.unmount();
+      cel.unmount();
+    });
+
+    it('drops the "Esc then Tab" hint', () => {
+      const wrapper = mountEditor({ language: 'cel', tabMovesFocus: true });
+      expect(wrapper.text()).not.toContain('Esc then Tab');
+      expect(
+        wrapper.find('.cm-content').attributes('aria-describedby'),
+      ).toBeUndefined();
+      wrapper.unmount();
+    });
+
+    it('lets Escape reach the page when no completion is open', () => {
+      const wrapper = mountEditor({ language: 'cel', tabMovesFocus: true });
+      const onDocument = vi.fn();
+      document.addEventListener('keydown', onDocument);
+      try {
+        wrapper.find('.cm-content').element.dispatchEvent(key('Escape'));
+        expect(onDocument).toHaveBeenCalledTimes(1);
+      } finally {
+        document.removeEventListener('keydown', onDocument);
+        wrapper.unmount();
+      }
+    });
+
+    it('keeps Escape for an open completion, which it closes', async () => {
+      const { startCompletion, completionStatus } =
+        await import('@codemirror/autocomplete');
+      const wrapper = mountEditor({
+        modelValue: 'sub',
+        language: 'cel',
+        languageOptions: {
+          cel: {
+            variables: [{ name: 'subject', type: 'Subject', description: '' }],
+            types: [],
+            functions: [],
+            extensions: [],
+          },
+        },
+        tabMovesFocus: true,
+      });
+      const view = viewOf(wrapper);
+      view.dispatch({ selection: { anchor: 3 } });
+      view.focus();
+      startCompletion(view);
+      await vi.waitFor(() =>
+        expect(completionStatus(view.state)).toBe('active'),
+      );
+      const onDocument = vi.fn();
+      document.addEventListener('keydown', onDocument);
+      try {
+        view.contentDOM.dispatchEvent(key('Escape'));
+        expect(onDocument).not.toHaveBeenCalled();
+        expect(completionStatus(view.state)).toBeNull();
+        // The next Escape reaches the page.
+        view.contentDOM.dispatchEvent(key('Escape'));
+        expect(onDocument).toHaveBeenCalledTimes(1);
+      } finally {
+        document.removeEventListener('keydown', onDocument);
+        wrapper.unmount();
+      }
+    });
+  });
+
+  it('wraps long lines when asked', () => {
+    const plain = mountEditor();
+    const wrapped = mountEditor({ lineWrapping: true });
+    expect(plain.find('.cm-content').classes()).not.toContain(
+      'cm-lineWrapping',
+    );
+    expect(wrapped.find('.cm-content').classes()).toContain('cm-lineWrapping');
+    plain.unmount();
+    wrapped.unmount();
+  });
+
+  it('keeps the standard selection keys', async () => {
+    const { runScopeHandlers } = await import('@codemirror/view');
+    const wrapper = mountEditor({
+      modelValue: 'subject.status == "ok"',
+      language: 'cel',
+      tabMovesFocus: true,
+    });
+    const view = (wrapper.vm as { view: import('@codemirror/view').EditorView })
+      .view;
+    const press = (k: string, init: KeyboardEventInit = {}) =>
+      runScopeHandlers(
+        view,
+        new KeyboardEvent('keydown', { key: k, ...init }),
+        'editor',
+      );
+    view.dispatch({ selection: { anchor: 0 } });
+    expect(press('ArrowRight', { shiftKey: true })).toBe(true);
+    expect(view.state.selection.main).toMatchObject({ anchor: 0, head: 1 });
+    // Mod is Ctrl off macOS (jsdom): select by group.
+    view.dispatch({ selection: { anchor: 0 } });
+    expect(press('ArrowRight', { shiftKey: true, ctrlKey: true })).toBe(true);
+    expect(view.state.selection.main.head).toBe('subject'.length);
+    expect(press('a', { ctrlKey: true })).toBe(true);
+    expect(view.state.selection.main).toMatchObject({
+      from: 0,
+      to: view.state.doc.length,
+    });
+    wrapper.unmount();
+  });
+
+  describe('gutters: auto', () => {
+    it('shows line numbers only from the second line on', async () => {
+      const wrapper = mountEditor({ modelValue: 'true', gutters: 'auto' });
+      const view = (
+        wrapper.vm as { view: import('@codemirror/view').EditorView }
+      ).view;
+      expect(wrapper.find('.cm-lineNumbers').exists()).toBe(false);
+      view.dispatch({ changes: { from: 4, insert: '\n&& false' } });
+      await flushPromises();
+      expect(wrapper.find('.cm-lineNumbers').exists()).toBe(true);
+      view.dispatch({ changes: { from: 4, to: view.state.doc.length } });
+      await flushPromises();
+      expect(wrapper.find('.cm-lineNumbers').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('shows the lint gutter only while there are diagnostics', async () => {
+      const wrapper = mountEditor({
+        modelValue: 'subject.staus',
+        gutters: 'auto',
+      });
+      expect(wrapper.find('.cm-gutter-lint').exists()).toBe(false);
+      await wrapper.setProps({
+        diagnostics: [
+          { row: 1, col: 9, message: 'undefined field', severity: 'error' },
+        ],
+      });
+      await flushPromises();
+      expect(wrapper.find('.cm-gutter-lint').exists()).toBe(true);
+      expect(wrapper.find('.cm-lineNumbers').exists()).toBe(false);
+      await wrapper.setProps({ diagnostics: [] });
+      await flushPromises();
+      expect(wrapper.find('.cm-gutter-lint').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('keeps every gutter by default', () => {
+      const wrapper = mountEditor({ modelValue: 'a' });
+      expect(wrapper.find('.cm-lineNumbers').exists()).toBe(true);
+      expect(wrapper.find('.cm-gutter-lint').exists()).toBe(true);
+      wrapper.unmount();
+    });
+  });
 });

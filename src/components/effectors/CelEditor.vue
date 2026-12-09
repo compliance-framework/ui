@@ -9,6 +9,9 @@
       :readonly="readonly"
       :min-height="minHeight"
       max-height="240px"
+      tab-moves-focus
+      line-wrapping
+      gutters="auto"
       @update:model-value="emit('update:modelValue', $event)"
     />
     <p v-if="hint && !error" class="text-xs text-gray-500 dark:text-slate-400">
@@ -39,7 +42,10 @@
 <script setup lang="ts">
 // A CEL expression editor for rules: CodeMirror with the `cel` mode, completion from the
 // rule source's declarations (GET /api/rules/sources), and the API's save-time errors
-// ("line 1, col 9: …") shown as diagnostics at their position and listed below.
+// ("line 1, col 9: …") shown as diagnostics at their position and listed below. It behaves
+// like a form field: Tab moves on (nothing to indent in an expression), Escape reaches the
+// page once no completion is open, long expressions wrap, and the gutters appear only when
+// they have something to show.
 import { computed } from 'vue';
 import {
   CodeEditor,
