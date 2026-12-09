@@ -336,9 +336,8 @@ export function effectiveValue(
 }
 
 /**
- * `x-ccf-depends-on`: the field shows only while its sibling toggle is on, or, written
- * `name=value`, while the sibling (an enum) is that value: the rule's value, else the
- * default. Its value is kept either way.
+ * `x-ccf-depends-on`: the field shows only while its sibling toggle is on (the rule's
+ * value, else the default). Its value is kept either way.
  */
 export function isFieldShown(
   actionParams: EffectorActionParams | null | undefined,
@@ -347,14 +346,9 @@ export function isFieldShown(
 ): boolean {
   const dep = field.schema['x-ccf-depends-on'];
   if (!dep) return true;
-  const eq = dep.indexOf('=');
-  const name = eq < 0 ? dep : dep.slice(0, eq);
-  const sibling = effectiveValue(
-    actionParams,
-    params,
-    siblingPath(field.path, name),
+  return Boolean(
+    effectiveValue(actionParams, params, siblingPath(field.path, dep)),
   );
-  return eq < 0 ? Boolean(sibling) : sibling === dep.slice(eq + 1);
 }
 
 /** Whether a panel's transition can happen for the rule action. */

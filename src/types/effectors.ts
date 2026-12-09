@@ -390,10 +390,7 @@ export interface ParamSchema {
   'x-ccf-variables'?: { name: string; description?: string }[];
   /** On an object: its properties in display order (others follow, by name). */
   'x-ccf-order'?: string[];
-  /**
-   * On a field: a sibling boolean, and the form shows the field only while it is on; or
-   * `name=value`, and it shows while the sibling (an enum string) is that value.
-   */
+  /** On a field: a sibling boolean; the form shows the field only while it is on. */
   'x-ccf-depends-on'?: string;
 }
 

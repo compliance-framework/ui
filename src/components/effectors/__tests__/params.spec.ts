@@ -237,27 +237,4 @@ describe('params helpers', () => {
       panelSummary(panels.cleared, { ...p, locked: ['on.cleared'] }, {}),
     ).toBe('Locked by the operator');
   });
-
-  it('shows a field while its sibling enum has a value (name=value)', () => {
-    const schema = {
-      type: 'object',
-      properties: {
-        layout: { type: 'string', enum: ['short', 'detailed'] },
-        footer: { type: 'string', 'x-ccf-depends-on': 'layout=detailed' },
-      },
-    };
-    const footer = panelFields(paramPanels(schema)[0]).find(
-      (f) => f.key === 'footer',
-    )!;
-    const p = { schema, effectiveDefaults: { layout: 'short' } };
-    expect(isFieldShown(p, {}, footer)).toBe(false);
-    expect(isFieldShown(p, { layout: 'detailed' }, footer)).toBe(true);
-    expect(
-      isFieldShown(
-        { schema, effectiveDefaults: { layout: 'detailed' } },
-        {},
-        footer,
-      ),
-    ).toBe(true);
-  });
 });
