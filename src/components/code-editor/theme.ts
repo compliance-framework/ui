@@ -55,8 +55,7 @@ const lightTheme = EditorView.theme(
       color: '#94a3b8',
       borderRight: '1px solid #e2e8f0',
     },
-    // Translucent: the active line is drawn over the selection layer, and an opaque
-    // background would hide a selection within the line.
+    // Drawn over the selection layer: see activeLineYieldsToSelection.
     '.cm-activeLine': { backgroundColor: 'rgba(241, 245, 249, 0.55)' },
     '.cm-activeLineGutter': { backgroundColor: '#e2e8f0' },
     ...selectionStyles({
@@ -147,6 +146,27 @@ export function onDarkModeChange(cb: (dark: boolean) => void): () => void {
   });
   return () => observer.disconnect();
 }
+
+/**
+ * The active line's background is painted over the drawn selection (the selection layer
+ * sits behind the text), so it washes a selection out; in a wrapped one-line editor (CEL)
+ * the active line is the whole text and every selection looked barely tinted. While the
+ * editor has a non-empty selection it carries `cm-hasSelection` and the active line has no
+ * background, in both themes (three classes once scoped: beats the themes' and the base
+ * theme's `.cm-activeLine` rules).
+ */
+export const activeLineYieldsToSelection: Extension = [
+  EditorView.editorAttributes.compute(
+    ['selection'],
+    (state): Record<string, string> =>
+      state.selection.ranges.some((r) => !r.empty)
+        ? { class: 'cm-hasSelection' }
+        : {},
+  ),
+  EditorView.theme({
+    '&.cm-hasSelection .cm-activeLine': { backgroundColor: 'transparent' },
+  }),
+];
 
 /**
  * Layout shared by every editor. The host element carries min/max height (so prop changes

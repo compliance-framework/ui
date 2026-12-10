@@ -229,6 +229,51 @@ describe('CodeEditor (CodeMirror 6)', () => {
     });
   });
 
+  describe('selection over the active line', () => {
+    type View = import('@codemirror/view').EditorView;
+    const viewOf = (w: { vm: unknown }) => (w.vm as { view: View }).view;
+
+    it('highlights no active line in a one-line expression editor', () => {
+      const yaml = mountEditor();
+      const cel = mountEditor({
+        modelValue: 'a == 1',
+        language: 'cel',
+        tabMovesFocus: true,
+      });
+      expect(yaml.find('.cm-activeLine').exists()).toBe(true);
+      expect(cel.find('.cm-activeLine').exists()).toBe(false);
+      yaml.unmount();
+      cel.unmount();
+    });
+
+    it('drops the active line background while text is selected', async () => {
+      const wrapper = mountEditor({ modelValue: 'a: 1\nb: 2\n' });
+      const view = viewOf(wrapper);
+      const editor = () => view.dom.classList;
+      expect(editor()).not.toContain('cm-hasSelection');
+      view.dispatch({ selection: { anchor: 0, head: 3 } });
+      expect(editor()).toContain('cm-hasSelection');
+      // The active line is still marked; only its background yields.
+      expect(wrapper.find('.cm-activeLine').exists()).toBe(true);
+      view.dispatch({ selection: { anchor: 2 } });
+      expect(editor()).not.toContain('cm-hasSelection');
+
+      // The rule is scoped to the editor and outranks `.cm-activeLine` (3 classes vs 2).
+      const css = [...document.querySelectorAll('style')]
+        .map((s) => s.textContent ?? '')
+        .concat(
+          [...(document.adoptedStyleSheets ?? [])].flatMap((sheet) =>
+            [...sheet.cssRules].map((r) => r.cssText),
+          ),
+        )
+        .join('\n');
+      expect(css).toMatch(
+        /\.[^\s{,]+\.cm-hasSelection \.cm-activeLine\s*\{\s*background-color:\s*transparent/,
+      );
+      wrapper.unmount();
+    });
+  });
+
   it('wraps long lines when asked', () => {
     const plain = mountEditor();
     const wrapped = mountEditor({ lineWrapping: true });

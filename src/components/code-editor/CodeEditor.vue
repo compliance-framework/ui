@@ -61,6 +61,7 @@ import {
   type LanguageOptions,
 } from './languages';
 import {
+  activeLineYieldsToSelection,
   editorTheme,
   isDarkMode,
   layoutTheme,
@@ -236,7 +237,9 @@ onMounted(() => {
         ),
       ),
       gutterSync,
-      highlightActiveLine(),
+      // A one-line expression's active line is the whole text: nothing to point out.
+      props.tabMovesFocus ? [] : highlightActiveLine(),
+      activeLineYieldsToSelection,
       history(),
       drawSelection(),
       bracketMatching(),
