@@ -1,0 +1,5 @@
+lisa-addressed:
+E2E browser test (PR #451 vs api#651), user-directed fixes:
+- a1aee1b6: instances footnote "the instance's current generation against the last one the effector reported" (0c32cb6 had lost words).
+- ddad6222: selection visible over the active line: cm-hasSelection editor class makes .cm-activeLine transparent while a non-empty selection exists (light+dark); tabMovesFocus (CEL) editors no longer highlight the active line. Verified in Chromium via Playwright.
+- 03bcfcfd: action-card param errors titled via paramLabel(schema) ("What happens in Slack › When it fires › Title: ..."), dotted key fallback, raw key in title attr.
