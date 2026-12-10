@@ -112,7 +112,8 @@
         </tbody>
       </table>
       <p class="mt-1 text-xs text-gray-500 dark:text-slate-400">
-        Generation: the instance's against the last one the effector reported.
+        Generation: the instance's current generation against the last one the
+        effector reported.
       </p>
     </div>
   </div>
