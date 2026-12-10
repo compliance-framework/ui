@@ -190,4 +190,54 @@ describe('RuleActionList', () => {
       'Direct collaborators › Enforce direct collaboratorsOn',
     );
   });
+
+  it("labels parameter errors with the schema's titles, else by key", () => {
+    const action: EffectorAction = {
+      ...slackAction,
+      agent: 'ag',
+      name: 'notify',
+      params: {
+        schema: {
+          type: 'object',
+          properties: {
+            on: {
+              type: 'object',
+              title: 'What happens in Slack',
+              properties: {
+                activated: {
+                  type: 'object',
+                  title: 'When it fires',
+                  properties: { title: { type: 'string', title: 'Title' } },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const errors = {
+      'actions[0].params.on.activated.title': 'template: unclosed action',
+      'actions[0].target.identity': 'not allowed',
+      'actions[1].params.on.activated.title': 'template: unclosed action',
+    };
+    const wrapper = mount(RuleActionList, {
+      props: {
+        // Row 1's action has no registered schema.
+        actions: [draftFromAction(fixed), draftFromAction(expr)],
+        effectorActions: [action],
+        errors,
+      },
+    });
+    const rows = wrapper.findAll('[data-test="rule-action-row"]');
+    const first = rows[0].findAll('[data-test="rule-action-error"]');
+    expect(first.map((e) => e.text())).toEqual([
+      'What happens in Slack › When it fires › Title: template: unclosed action',
+      'target.identity: not allowed',
+    ]);
+    // The raw key stays on hover.
+    expect(first[0].attributes('title')).toBe('params.on.activated.title');
+    expect(rows[1].find('[data-test="rule-action-error"]').text()).toBe(
+      'params.on.activated.title: template: unclosed action',
+    );
+  });
 });

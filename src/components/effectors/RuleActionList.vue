@@ -56,10 +56,11 @@
           <p
             v-for="(msg, field) in errorsFor(i)"
             :key="field"
+            :title="String(field)"
             class="text-xs text-red-500"
             data-test="rule-action-error"
           >
-            {{ field }}: {{ msg }}
+            {{ errorLabel(a, String(field)) }}: {{ msg }}
           </p>
         </div>
         <div v-if="editable" class="flex gap-2">
@@ -151,6 +152,18 @@ function schemaOf(a: RuleActionDraft): ParamSchema | undefined {
       (x) => x.agent === a.agent && x.name === a.action,
     )?.params?.schema ?? undefined
   );
+}
+
+/**
+ * A field error's label: a parameter (`params.on.activated.title`) titled the way the
+ * card labels it ("What happens in Slack › When it fires › Title"); other fields, and
+ * parameters of an action without a known schema, by their key.
+ */
+function errorLabel(a: RuleActionDraft, field: string): string {
+  const schema = schemaOf(a);
+  return schema && field.startsWith('params.')
+    ? paramLabel(schema, field.slice('params.'.length))
+    : field;
 }
 
 /** Booleans as On/Off; everything else as the params form writes it. */
