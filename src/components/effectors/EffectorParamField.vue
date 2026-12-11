@@ -1,18 +1,22 @@
 <template>
   <div class="space-y-1" :data-test="`param-${path}`" :data-param-path="path">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <label
-        :for="inputId"
-        class="text-sm font-medium text-gray-800 dark:text-slate-200"
-      >
-        {{ label }}
+      <!-- The "set" badge stays out of the label: the field's accessible name is its title. -->
+      <span class="inline-flex items-baseline gap-1">
+        <label
+          :id="labelId"
+          :for="inputId"
+          class="text-sm font-medium text-gray-800 dark:text-slate-200"
+        >
+          {{ label }}
+        </label>
         <span
           v-if="isSet && !locked"
-          class="ml-1 rounded bg-ccf-100 dark:bg-slate-700 px-1.5 py-0.5 text-[10px] font-normal uppercase tracking-wide text-ccf-700 dark:text-slate-200"
+          class="rounded bg-ccf-100 dark:bg-slate-700 px-1.5 py-0.5 text-[10px] font-normal uppercase tracking-wide text-ccf-700 dark:text-slate-200"
           data-test="param-set"
           >set</span
         >
-      </label>
+      </span>
       <!-- Also offered on a locked field the rule still sets (locked after it was saved):
            the value has to go before the action can be saved again. -->
       <button
@@ -22,7 +26,7 @@
         :data-test="`param-reset-${path}`"
         @click="emit('reset')"
       >
-        {{ locked ? "Remove the rule's value" : 'Reset to default' }}
+        {{ locked ? "Remove the effect's value" : 'Reset to default' }}
       </button>
     </div>
     <p
@@ -44,7 +48,7 @@
         >{{ display(defaultValue) || '—' }}</code
       >
       <p class="mt-1 text-xs text-amber-700 dark:text-amber-300">
-        Locked by the operator: rules can't change it.
+        Locked by the operator: effects can't change it.
       </p>
     </div>
 
@@ -58,7 +62,7 @@
       @change="onEnum(($event.target as HTMLSelectElement).value)"
     >
       <option value="">Default ({{ display(defaultValue) || 'none' }})</option>
-      <option v-for="opt in schema.enum" :key="opt" :value="opt">
+      <option v-for="opt in enumOptions" :key="opt" :value="opt">
         {{ opt }}
       </option>
     </select>
@@ -67,10 +71,12 @@
       v-else-if="kind === 'boolean'"
       class="inline-flex items-center gap-2 text-sm dark:text-slate-300"
     >
+      <!-- Named by the title only, not by the On/Off text of the wrapping label. -->
       <input
         :id="inputId"
         type="checkbox"
         role="switch"
+        :aria-labelledby="labelId"
         class="peer sr-only"
         :checked="Boolean(isSet ? value : defaultValue)"
         :disabled="disabled"
@@ -225,6 +231,7 @@ const props = withDefaults(
 const emit = defineEmits<{ set: [value: unknown]; reset: [] }>();
 
 const inputId = `param-${useId()}`;
+const labelId = `${inputId}-label`;
 const inputClass =
   'w-full px-3 py-2 rounded-md border border-ccf-300 dark:border-slate-700 bg-white dark:bg-slate-900 dark:text-slate-300 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:dark:bg-slate-800 outline-none focus:border-slate-500';
 
@@ -251,6 +258,14 @@ const kind = computed<Kind>(() => {
 });
 
 const variables = computed(() => props.schema['x-ccf-variables'] ?? []);
+
+// "Default (dry-run)" stands for the default: it isn't listed again, unless the rule sets
+// that value itself (so the select still shows it).
+const enumOptions = computed(() =>
+  (props.schema.enum ?? []).filter(
+    (o) => o !== props.defaultValue || (isSet.value && props.value === o),
+  ),
+);
 
 const selectedList = computed<string[]>(() => {
   const v = isSet.value ? props.value : props.defaultValue;

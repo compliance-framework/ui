@@ -472,11 +472,12 @@ const authenticatedRoutes = [
       permission: { resource: RESOURCES.AGENT, action: ACTIONS.READ },
     },
   },
-  // Effector rules (effectors phase 1). Flat sibling routes: the nav's path-prefix match
-  // keeps "Rules" highlighted on the detail, edit and effect pages.
+  // Effects (effectors phase 1): what the API calls a rule (a trigger and its actions). Flat
+  // sibling routes: the nav's path-prefix match keeps "Effects" highlighted on the detail,
+  // edit and instance pages. The API's effects are "effect instances" here.
   {
-    path: '/admin/rules',
-    name: 'admin-rules',
+    path: '/admin/effects',
+    name: 'admin-effects',
     component: () => import('../views/admin/RulesView.vue'),
     meta: {
       requiresAuth: true,
@@ -484,8 +485,8 @@ const authenticatedRoutes = [
     },
   },
   {
-    path: '/admin/rules/new',
-    name: 'admin-rule-create',
+    path: '/admin/effects/new',
+    name: 'admin-effect-create',
     component: () => import('../views/admin/RuleEditView.vue'),
     meta: {
       requiresAuth: true,
@@ -493,8 +494,8 @@ const authenticatedRoutes = [
     },
   },
   {
-    path: '/admin/rules/:id',
-    name: 'admin-rule-detail',
+    path: '/admin/effects/:id',
+    name: 'admin-effect-detail',
     component: () => import('../views/admin/RuleDetailView.vue'),
     meta: {
       requiresAuth: true,
@@ -502,8 +503,8 @@ const authenticatedRoutes = [
     },
   },
   {
-    path: '/admin/rules/:id/edit',
-    name: 'admin-rule-edit',
+    path: '/admin/effects/:id/edit',
+    name: 'admin-effect-edit',
     component: () => import('../views/admin/RuleEditView.vue'),
     meta: {
       requiresAuth: true,
@@ -511,13 +512,23 @@ const authenticatedRoutes = [
     },
   },
   {
-    path: '/admin/rules/:id/effects/:effectId',
-    name: 'admin-rule-effect',
+    path: '/admin/effects/:id/instances/:effectId',
+    name: 'admin-effect-instance',
     component: () => import('../views/admin/EffectDetailView.vue'),
     meta: {
       requiresAuth: true,
       permission: { resource: RESOURCES.RULE, action: ACTIONS.READ },
     },
+  },
+  // The pages were under /admin/rules before effects were renamed: keep old links working.
+  // A named redirect without a path keeps the route's params.
+  { path: '/admin/rules', redirect: { name: 'admin-effects' } },
+  { path: '/admin/rules/new', redirect: { name: 'admin-effect-create' } },
+  { path: '/admin/rules/:id', redirect: { name: 'admin-effect-detail' } },
+  { path: '/admin/rules/:id/edit', redirect: { name: 'admin-effect-edit' } },
+  {
+    path: '/admin/rules/:id/effects/:effectId',
+    redirect: { name: 'admin-effect-instance' },
   },
   {
     path: '/admin/notifications',

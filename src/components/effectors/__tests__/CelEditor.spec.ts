@@ -24,6 +24,16 @@ describe('CelEditor', () => {
     expect(cel.extensions).toEqual(['strings', 'lists', 'math']);
   });
 
+  it('behaves like a form field: Tab moves focus, lines wrap, gutters only when needed', () => {
+    const wrapper = mount(CelEditor, {
+      props: { modelValue: 'true', label: 'When' },
+    });
+    const editor = wrapper.findComponent({ name: 'CodeEditor' });
+    expect(editor.props('tabMovesFocus')).toBe(true);
+    expect(editor.props('lineWrapping')).toBe(true);
+    expect(editor.props('gutters')).toBe('auto');
+  });
+
   it('shows save-time errors as diagnostics and text', () => {
     const wrapper = mount(CelEditor, {
       props: {

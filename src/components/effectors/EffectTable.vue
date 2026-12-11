@@ -18,7 +18,7 @@
       </select>
     </div>
     <p v-if="loading" class="text-sm text-gray-500 dark:text-slate-400">
-      Loading effects...
+      Loading instances...
     </p>
     <p v-else-if="error" class="text-sm text-red-500" data-test="effects-error">
       {{ error }}
@@ -28,7 +28,7 @@
       class="text-sm text-gray-500 dark:text-slate-400"
       data-test="effects-empty"
     >
-      No effects{{ state ? ` in state ${state}` : '' }}.
+      No instances{{ state ? ` in state ${state}` : '' }}.
     </p>
     <div v-else class="overflow-x-auto">
       <table class="w-full min-w-[900px] text-sm">
@@ -52,7 +52,7 @@
             <td class="p-2">
               <RouterLink
                 :to="{
-                  name: 'admin-rule-effect',
+                  name: 'admin-effect-instance',
                   params: { id: e.ruleId, effectId: e.id },
                 }"
                 class="font-mono text-xs text-blue-700 dark:text-blue-300 hover:underline break-all"
@@ -70,6 +70,14 @@
                 class="ml-1 text-xs text-gray-500"
                 >since {{ formatAge(e.activeSince) }}</span
               >
+              <StatusTag
+                v-if="settledButFailed(e)"
+                status="failed"
+                label="last report failed"
+                class="ml-1"
+                :title="failedReportNote(e)"
+                data-test="effect-failed-report"
+              />
             </td>
             <td class="p-2">
               <template v-if="e.applied">
@@ -92,19 +100,20 @@
             <td
               class="p-2 text-xs"
               :class="
-                e.applied && e.applied.generation < e.generation
-                  ? 'text-amber-700 dark:text-amber-400'
-                  : 'text-gray-600 dark:text-slate-400'
+                isUpToDate(e)
+                  ? 'text-gray-600 dark:text-slate-400'
+                  : 'text-amber-700 dark:text-amber-400'
               "
               data-test="effect-generation"
             >
-              {{ e.generation }} / {{ e.applied?.generation ?? '—' }}
+              {{ generationSummary(e) }}
             </td>
           </tr>
         </tbody>
       </table>
       <p class="mt-1 text-xs text-gray-500 dark:text-slate-400">
-        Generation: desired / applied by the effector.
+        Generation: the instance's current generation against the last one the
+        effector reported.
       </p>
     </div>
   </div>
@@ -116,7 +125,13 @@
 import { useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import StatusTag from './StatusTag.vue';
-import { formatAge } from './format';
+import {
+  failedReportNote,
+  formatAge,
+  generationSummary,
+  isUpToDate,
+  settledButFailed,
+} from './format';
 import type { Effect, RuleAction } from '@/types/effectors';
 
 const props = withDefaults(

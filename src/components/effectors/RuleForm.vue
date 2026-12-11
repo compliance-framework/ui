@@ -71,7 +71,7 @@
           class="text-xs text-gray-500 dark:text-slate-400 mt-1"
         >
           {{ selectedSource.description }}
-          <span v-if="isEdit">A rule's source can't change.</span>
+          <span v-if="isEdit">An effect's source can't change.</span>
         </p>
       </div>
       <div>

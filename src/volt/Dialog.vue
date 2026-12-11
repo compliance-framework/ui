@@ -7,7 +7,13 @@
     }"
   >
     <template #closebutton="{ closeCallback }">
-      <SecondaryButton variant="text" rounded @click="closeCallback" autofocus>
+      <SecondaryButton
+        variant="text"
+        rounded
+        aria-label="Close"
+        @click="closeCallback"
+        autofocus
+      >
         <template #icon>
           <TimesIcon />
         </template>
@@ -17,6 +23,7 @@
       <SecondaryButton
         variant="text"
         rounded
+        :aria-label="maximized ? 'Restore' : 'Maximize'"
         @click="maximizeCallback"
         autofocus
       >

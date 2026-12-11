@@ -486,8 +486,16 @@ export interface AgentEffector {
   instances: AgentEffectorInstance[];
   actions: AgentEffectorAction[];
   usedBy: AgentEffectorRuleAction[];
-  /** Webhook attempts over the last 24 hours. */
-  deliveries: { attempts: number; delivered: number; failed: number };
+  /**
+   * Webhook calls over the last 24 hours: made, accepted by the agent and failed; and,
+   * from APIs that report it, effect instances whose last report was `failed`.
+   */
+  deliveries: {
+    attempts: number;
+    delivered: number;
+    failed: number;
+    appliedFailed?: number;
+  };
   deliveryKeys?: {
     kid: string;
     alg: string;

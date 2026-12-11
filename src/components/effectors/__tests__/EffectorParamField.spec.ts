@@ -31,7 +31,12 @@ describe('EffectorParamField', () => {
       { type: 'string', enum: ['short', 'detailed'] },
       { defaultValue: 'detailed' },
     );
-    expect(input(w).find('option').text()).toBe('Default (detailed)');
+    // The default is listed once, as "Default (…)".
+    expect(
+      input(w)
+        .findAll('option')
+        .map((o) => o.text()),
+    ).toEqual(['Default (detailed)', 'short']);
     await input(w).setValue('short');
     expect(w.emitted('set')).toEqual([['short']]);
     await input(w).setValue('');
@@ -120,7 +125,7 @@ describe('EffectorParamField', () => {
     // A value the rule set before the operator locked it can only be removed.
     await w.setProps({ value: 'detailed' });
     const remove = w.find('[data-test="param-reset-on.activated.field_key"]');
-    expect(remove.text()).toBe("Remove the rule's value");
+    expect(remove.text()).toBe("Remove the effect's value");
     await remove.trigger('click');
     expect(w.emitted('reset')).toHaveLength(1);
   });
@@ -128,5 +133,39 @@ describe('EffectorParamField', () => {
   it("says when a field can't be edited here", () => {
     const w = mountField({ type: 'array', items: { type: 'string' } });
     expect(w.text()).toContain("can't be edited here");
+  });
+
+  it('still lists the default value when the effect sets it explicitly', () => {
+    const w = mountField(
+      { type: 'string', enum: ['short', 'detailed'] },
+      { defaultValue: 'detailed', value: 'detailed' },
+    );
+    expect(
+      input(w)
+        .findAll('option')
+        .map((o) => o.text()),
+    ).toEqual(['Default (detailed)', 'short', 'detailed']);
+    expect((input(w).element as HTMLSelectElement).value).toBe('detailed');
+  });
+
+  it('keeps the "set" badge out of the label', () => {
+    const w = mountField(
+      { type: 'string', title: 'Footer' },
+      { value: 'custom' },
+    );
+    expect(w.find('[data-test="param-set"]').exists()).toBe(true);
+    const label = w.find('label');
+    expect(label.text()).toBe('Footer');
+    expect(label.attributes('for')).toBe(input(w).attributes('id'));
+  });
+
+  it('names a switch by its title only', () => {
+    const w = mountField(
+      { type: 'boolean', title: 'Show labels' },
+      { value: true, defaultValue: false },
+    );
+    const labelledBy = input(w).attributes('aria-labelledby');
+    expect(labelledBy).toBeTruthy();
+    expect(w.find(`[id="${labelledBy}"]`).text()).toBe('Show labels');
   });
 });

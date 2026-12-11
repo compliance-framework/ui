@@ -10,9 +10,11 @@ import {
   emptyRuleForm,
   isDuration,
   ruleInputFrom,
+  constantIdentities,
+  placeholderIdentity,
 } from '../drafts';
 import { validateActionDraft } from '../validate';
-import { notifyChannel, slackAction } from './fixtures';
+import { notifyChannel, notifyOwner, slackAction } from './fixtures';
 import type { RuleAction } from '@/types/effectors';
 
 describe('drafts', () => {
@@ -65,8 +67,9 @@ describe('drafts', () => {
     expect(checkIdentity('github-repo:x', slackAction)).toMatch(
       /doesn't accept the github-repo scheme \(accepts slack-channel\)/,
     );
-    expect(checkIdentity('slack-channel:platform', slackAction)).toMatch(
-      /must match/,
+    // The scheme's description and example, not its regex.
+    expect(checkIdentity('slack-channel:platform', slackAction)).toBe(
+      'Enter a slack-channel value (channel name with #), e.g. #platform.',
     );
     expect(
       checkIdentity('slack-channel:#platform-alerts', slackAction),
@@ -152,6 +155,7 @@ describe('drafts', () => {
       slackAction,
     );
     expect(Object.keys(errors).sort()).toEqual(['delay', 'max-repeats']);
+    expect(errors['max-repeats']).toBe('Set Repeat to use Max repeats.');
   });
 
   it('checks params against the registered action only', () => {
@@ -169,5 +173,46 @@ describe('drafts', () => {
     });
     // Not registered: the API checks the params on save.
     expect(validateActionDraft(draft)).toEqual({});
+  });
+
+  it('reads constant target expressions', () => {
+    expect(constantIdentities('"slack-channel:#a"')).toEqual([
+      'slack-channel:#a',
+    ]);
+    expect(constantIdentities(" 'slack-handle:bob' ")).toEqual([
+      'slack-handle:bob',
+    ]);
+    expect(constantIdentities('["a:b", \'c:d\',]')).toEqual(['a:b', 'c:d']);
+    expect(constantIdentities('"a:\\"q\\""')).toEqual(['a:"q"']);
+    for (const expr of [
+      '',
+      '[]',
+      '"a" + "b"',
+      '"slack-channel:#" + subject.labels["team"]',
+      '["a", subject.id]',
+      '"""a"""',
+      '"unterminated',
+      '["a"] + ["b"]',
+    ]) {
+      expect(constantIdentities(expr)).toBeUndefined();
+    }
+  });
+
+  it('makes placeholders the action accepts', () => {
+    // The scheme's example passes the include pattern: use it.
+    expect(placeholderIdentity(notifyOwner, 'slack-handle')).toBe(
+      'slack-handle:alice',
+    );
+    // It doesn't (#ccf-* only): one made from the pattern.
+    expect(placeholderIdentity(notifyChannel, 'slack-channel')).toBe(
+      'slack-channel:#ccf-alerts',
+    );
+    expect(placeholderIdentity(undefined, 'slack-channel')).toBeUndefined();
+  });
+
+  it("leads a value error with the scheme's description and example", () => {
+    expect(checkIdentity('slack-handle:Alice!', notifyOwner)).toBe(
+      'Enter a Slack username, e.g. alice.',
+    );
   });
 });

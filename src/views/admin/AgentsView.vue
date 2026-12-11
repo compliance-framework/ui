@@ -943,7 +943,7 @@ async function deleteAgent(agent: Agent, confirmDeleteRules = false) {
       severity: 'success',
       summary: 'Agent Deleted',
       detail: confirmDeleteRules
-        ? 'Agent and the rules using it deleted successfully.'
+        ? 'Agent and the effects using it deleted successfully.'
         : 'Agent deleted successfully.',
       life: 3000,
     });
@@ -961,15 +961,15 @@ async function deleteAgent(agent: Agent, confirmDeleteRules = false) {
 function confirmDeleteAgentRules(agent: Agent, rules: RuleRef[]) {
   const names = rules.map((r) => `"${r.name}"`).join(', ');
   confirm.require({
-    header: 'Delete Agent and Its Rules',
-    message: `"${agent.name}" is used by ${rules.length} rule(s): ${names}. Deleting the agent deletes these rules too; their effects on other agents are cleared. This action cannot be undone.`,
+    header: 'Delete Agent and Its Effects',
+    message: `"${agent.name}" is used by ${rules.length} effect(s): ${names}. Deleting the agent deletes these effects too; their instances on other agents are cleared. This action cannot be undone.`,
     rejectProps: {
       label: 'Cancel',
       severity: 'secondary',
       outlined: true,
     },
     acceptProps: {
-      label: 'Delete agent and rules',
+      label: 'Delete agent and effects',
       severity: 'danger',
     },
     accept: async () => {

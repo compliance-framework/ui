@@ -1,20 +1,20 @@
 <template>
-  <PageHeader>Effect</PageHeader>
+  <PageHeader>Effect instance</PageHeader>
   <PageSubHeader>
-    One effect of a rule: a rule action applied to one target
+    One instance of an effect: an action applied to one target
   </PageSubHeader>
 
   <div class="mt-6 space-y-6">
     <div class="flex justify-end">
       <RouterLinkButton
-        :to="{ name: 'admin-rule-detail', params: { id: ruleId } }"
-        >Back to rule</RouterLinkButton
+        :to="{ name: 'admin-effect-detail', params: { id: ruleId } }"
+        >Back to effect</RouterLinkButton
       >
     </div>
     <p v-if="loading" class="text-gray-500 dark:text-slate-400">
-      Loading effect...
+      Loading instance...
     </p>
-    <p v-else-if="!effect" class="text-red-500">Error loading the effect.</p>
+    <p v-else-if="!effect" class="text-red-500">Error loading the instance.</p>
     <EffectDetail
       v-else
       :effect="effect"
@@ -108,7 +108,7 @@ async function redeliver() {
     toast.add({
       severity: 'error',
       summary: 'Redeliver failed',
-      detail: errorMessage(error, 'Failed to redeliver the effect.'),
+      detail: errorMessage(error, 'Failed to redeliver the instance.'),
       life: 4000,
     });
   } finally {

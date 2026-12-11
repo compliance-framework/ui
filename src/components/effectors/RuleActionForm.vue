@@ -30,9 +30,8 @@
             :key="a.name"
             :value="keyOf(a.agent, a.name)"
           >
-            {{ a.name }} — {{ a.effect }} ({{ a.ruleKinds.join(', ') }}){{
-              a.fresh ? '' : ' · offline'
-            }}
+            {{ a.agentName || a.agent }} / {{ a.name }} — {{ a.effect
+            }}{{ a.fresh ? '' : ' · offline' }}
           </option>
         </optgroup>
       </select>
@@ -53,8 +52,9 @@
       >
         <p v-if="selected.description">{{ selected.description }}</p>
         <p>
-          Plugin <code>{{ selected.plugin }}</code> · effect
-          <code>{{ selected.effect }}</code> · rule kinds
+          Agent <code>{{ selected.agentName || selected.agent }}</code> · plugin
+          <code>{{ selected.plugin }}</code> · kind
+          <code>{{ selected.effect }}</code> · trigger kinds
           {{ selected.ruleKinds.join(', ') }}
           <StatusTag
             :status="selected.fresh ? 'ok' : 'degraded'"
@@ -226,7 +226,7 @@
           {{ shownErrors.delay }}
         </p>
         <p v-else class="text-xs text-gray-500 dark:text-slate-400 mt-1">
-          Wait this long after the rule matches.
+          Wait this long after the effect's trigger matches.
         </p>
       </div>
       <div>
@@ -281,6 +281,14 @@
       :rule-kind="ruleKind"
       :repeat="fields.repeat.value"
     />
+
+    <ul
+      v-if="otherErrors.length"
+      class="text-sm text-red-500 space-y-0.5"
+      data-test="action-other-errors"
+    >
+      <li v-for="[key, msg] in otherErrors" :key="key">{{ key }}: {{ msg }}</li>
+    </ul>
   </div>
 </template>
 
@@ -298,7 +306,12 @@ import {
   scopedFieldErrors,
   type FieldErrors,
 } from '@/composables/effectors';
-import { acceptedSchemes, splitIdentity, type RuleActionDraft } from './drafts';
+import {
+  acceptedSchemes,
+  placeholderIdentity,
+  splitIdentity,
+  type RuleActionDraft,
+} from './drafts';
 import { countSet, hasParams, pruneParams } from './params';
 import { validateActionDraft } from './validate';
 import type { EffectorAction, RuleKind, RuleSource } from '@/types/effectors';
@@ -363,10 +376,47 @@ const clientErrors = computed(() =>
   validateActionDraft(model.value, selected.value),
 );
 
+// ── Server errors ────────────────────────────────────────────────────────────────────
+// The API's errors describe the action as it was sent: editing a field drops its errors
+// (the params form does the same per parameter), so the field's own checks show again.
+
+/** The server error keys each draft field answers to. */
+const DRAFT_ERROR_KEYS: Partial<Record<keyof RuleActionDraft, string[]>> = {
+  agent: ['effector.agent', 'effector.action', 'effector'],
+  action: ['effector.agent', 'effector.action', 'effector'],
+  targetMode: ['target.identity', 'target.expr', 'target'],
+  identity: ['target.identity', 'target'],
+  expr: ['target.expr', 'target'],
+  delay: ['delay'],
+  repeat: ['repeat', 'max-repeats'],
+  maxRepeats: ['max-repeats'],
+  params: ['params'],
+};
+
+const dismissed = ref(new Set<string>());
+watch(
+  () => props.errors,
+  () => {
+    dismissed.value = new Set();
+  },
+);
+watch(model, (next, prev) => {
+  const keys = (Object.keys(DRAFT_ERROR_KEYS) as (keyof RuleActionDraft)[])
+    .filter((k) => next[k] !== prev[k])
+    .flatMap((k) => DRAFT_ERROR_KEYS[k] ?? []);
+  if (keys.length) dismissed.value = new Set([...dismissed.value, ...keys]);
+});
+
+const serverErrors = computed<FieldErrors>(() =>
+  Object.fromEntries(
+    Object.entries(props.errors).filter(([k]) => !dismissed.value.has(k)),
+  ),
+);
+
 /** Server errors win; client errors fill in. */
 const shownErrors = computed<FieldErrors>(() => ({
   ...clientErrors.value,
-  ...props.errors,
+  ...serverErrors.value,
 }));
 
 /** The API's `params.<path>` errors, keyed by path for the params form. */
@@ -376,13 +426,35 @@ const paramServerErrors = computed(() =>
 
 const pickerError = computed(
   () =>
-    props.errors['effector.agent'] ??
-    props.errors['effector.action'] ??
-    props.errors.effector,
+    serverErrors.value['effector.agent'] ??
+    serverErrors.value['effector.action'] ??
+    serverErrors.value.effector,
+);
+
+/** Keys a field of this form shows (parameters are the params form's). */
+const SHOWN_KEYS = new Set([
+  'effector.agent',
+  'effector.action',
+  'effector',
+  'target.identity',
+  'target.expr',
+  'delay',
+  'repeat',
+  'max-repeats',
+]);
+
+/** Server errors no field shows, such as a bare `target` or `params`. */
+const otherErrors = computed(() =>
+  Object.entries(serverErrors.value).filter(
+    ([k]) => !SHOWN_KEYS.has(k) && !k.startsWith('params.'),
+  ),
 );
 
 const identityPlaceholder = computed(
-  () => schemes.value[0]?.example ?? 'slack-channel:#platform',
+  () =>
+    placeholderIdentity(selected.value, schemes.value[0]?.name) ??
+    schemes.value[0]?.example ??
+    'slack-channel:#platform',
 );
 
 // ── Target: the scheme is picked from the schemes the action accepts ─────────────────
@@ -411,7 +483,7 @@ const schemeInfo = computed(() =>
 );
 
 const valuePlaceholder = computed(() => {
-  const ex = schemeInfo.value?.example;
+  const ex = placeholderIdentity(selected.value, currentScheme.value);
   return ex ? splitIdentity(ex).value : 'value';
 });
 

@@ -63,7 +63,6 @@ describe('EffectorParamsForm', () => {
     const style = field(w, 'on.activated.style').find('select');
     expect(style.findAll('option').map((o) => o.text())).toEqual([
       'Default (neutral)',
-      'neutral',
       'good',
       'bad',
       'warning',
@@ -262,7 +261,7 @@ describe('EffectorParamsForm', () => {
     expect(panel(w, 'on.repeated').exists()).toBe(false);
     // Values a state transition holds stay reachable, to be removed.
     expect(summary(w, 'on.cleared')).toBe(
-      'Not used by event rules · Reply: off',
+      'Not used by event triggers · Reply: off',
     );
     expect(field(w, 'on.cleared.reply').exists()).toBe(true);
   });
@@ -446,5 +445,24 @@ describe('EffectorParamsForm', () => {
     );
     await w.find('[data-test="params-orphan-remove-layout"]').trigger('click');
     expect(current(w)).toEqual({});
+  });
+
+  it("drops a parameter's server error once it is set or reset", async () => {
+    const w = mountForm(
+      notifyOwner.params!,
+      { footer: 'x' },
+      { errors: { footer: 'server says no', max_lines: 'also no' } },
+    );
+    expect(w.find('[data-test="param-error-footer"]').text()).toBe(
+      'server says no',
+    );
+    await field(w, 'footer').find('input').setValue('y');
+    expect(w.find('[data-test="param-error-footer"]').exists()).toBe(false);
+    expect(w.find('[data-test="param-error-max_lines"]').text()).toBe(
+      'also no',
+    );
+    // A new response brings errors back.
+    await w.setProps({ errors: { footer: 'again' } });
+    expect(w.find('[data-test="param-error-footer"]').text()).toBe('again');
   });
 });

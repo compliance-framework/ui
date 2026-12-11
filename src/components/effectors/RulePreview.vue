@@ -2,7 +2,7 @@
   <div class="space-y-4" data-test="rule-preview">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <p class="text-sm text-gray-500 dark:text-slate-400">
-        Evaluates the rule as written against the current subjects, without
+        Evaluates the effect as written against the current subjects, without
         saving it.
       </p>
       <SecondaryButton
@@ -22,7 +22,7 @@
       class="text-sm text-red-500"
       data-test="preview-invalid"
     >
-      The rule has errors; see the fields above.
+      The effect has errors; see the fields above.
     </p>
 
     <template v-if="preview">
@@ -128,7 +128,18 @@
             :status="a.effectorStatus"
             :label="`webhook ${a.effectorStatus}`"
           />
-          <StatusTag :status="a.status" />
+          <!-- Whether an agent registers the action (not whether the targets pass). -->
+          <StatusTag
+            :status="a.status"
+            :label="a.status === 'ok' ? 'registered' : a.status"
+            data-test="preview-action-registration"
+          />
+          <StatusTag
+            v-if="rejectedCount(a)"
+            status="invalid"
+            :label="`${rejectedCount(a)} rejected`"
+            data-test="preview-action-rejected"
+          />
         </h3>
         <p class="text-xs text-gray-500 dark:text-slate-400 mb-2">
           <span v-if="a.cost">Target cost {{ formatCost(a.cost) }} · </span>
@@ -163,7 +174,7 @@
                 <JsonBlock
                   v-if="t.effect"
                   :value="t.effect"
-                  summary="Effect document"
+                  summary="Instance document"
                 />
               </td>
               <td class="p-2 text-gray-600 dark:text-slate-400">
@@ -222,14 +233,20 @@
 <script setup lang="ts">
 // POST /api/rules/preview on demand: what matches now, the targets each action resolves to
 // (with the format and allowlist checks applied), expression errors and each effector's
-// status. A 422 is reported to the parent so it can show the errors next to the fields.
+// status. A 422 is reported to the parent so it can show the errors next to the fields; a
+// preview without errors reports none. Nothing is reported for a failure before validation
+// or for a result that came back after the effect was edited.
 import { watch } from 'vue';
 import SecondaryButton from '@/volt/SecondaryButton.vue';
 import JsonBlock from './JsonBlock.vue';
 import StatusTag from './StatusTag.vue';
 import { shortId } from './format';
 import { useRulePreview, type FieldErrors } from '@/composables/effectors';
-import type { PreviewCost, RuleInput } from '@/types/effectors';
+import type {
+  PreviewCost,
+  RuleInput,
+  RulePreviewAction,
+} from '@/types/effectors';
 
 const props = withDefaults(
   defineProps<{
@@ -242,13 +259,35 @@ const props = withDefaults(
 
 const emit = defineEmits<{ 'field-errors': [errors: FieldErrors] }>();
 
-const { preview, fieldErrors, message, isLoading, runPreview } =
+const { preview, fieldErrors, message, isLoading, runPreview, reset } =
   useRulePreview();
 
-watch(fieldErrors, (e) => emit('field-errors', e));
+// The results describe the effect as it was when previewed: any edit clears them (the
+// parent drops the edited field's error itself).
+watch(
+  () => JSON.stringify(props.input()),
+  () => reset(),
+);
 
 async function run() {
-  await runPreview(props.input());
+  const input = props.input();
+  const sent = JSON.stringify(input);
+  await runPreview(input);
+  // Edited while the request ran: the result describes input that is gone. Drop it rather
+  // than bring back errors for fields the user already changed.
+  if (JSON.stringify(props.input()) !== sent) {
+    reset();
+    return;
+  }
+  // A failure before validation (network, 500) says nothing about the fields: its message
+  // shows here and the page keeps its errors.
+  if (message.value) return;
+  emit('field-errors', fieldErrors.value);
+}
+
+/** Targets the action's schemes or patterns reject. */
+function rejectedCount(a: RulePreviewAction): number {
+  return a.targets.filter((t) => !t.allowed).length;
 }
 
 function formatCost(cost?: PreviewCost): string {

@@ -11,9 +11,9 @@
           <p class="text-sm text-gray-600 dark:text-slate-400">
             {{ effect.effectorAction }}
             <span v-if="documentEffect">
-              · effect {{ documentEffect.action.effect }}</span
+              · kind {{ documentEffect.action.effect }}</span
             >
-            · rule
+            · effect
             {{ documentEffect?.rule.name ?? effect.ruleId }}
           </p>
         </div>
@@ -30,7 +30,16 @@
       <dl class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
         <div>
           <dt class="text-xs text-gray-500 dark:text-slate-400">State</dt>
-          <dd><StatusTag :status="effect.state" /></dd>
+          <dd>
+            <StatusTag :status="effect.state" />
+            <p
+              v-if="settledButFailed(effect)"
+              class="mt-1 text-xs text-amber-700 dark:text-amber-400"
+              data-test="effect-failed-report"
+            >
+              {{ failedReportNote(effect) }}
+            </p>
+          </dd>
         </div>
         <div>
           <dt class="text-xs text-gray-500 dark:text-slate-400">
@@ -40,10 +49,10 @@
         </div>
         <div>
           <dt class="text-xs text-gray-500 dark:text-slate-400">
-            Generation (desired / applied)
+            Generation (last reported)
           </dt>
           <dd class="dark:text-slate-200" data-test="effect-generations">
-            {{ effect.generation }} / {{ effect.applied?.generation ?? '—' }}
+            {{ generationSummary(effect) }}
           </dd>
         </div>
         <div>
@@ -59,8 +68,18 @@
           </dd>
         </div>
         <div>
-          <dt class="text-xs text-gray-500 dark:text-slate-400">Held</dt>
-          <dd class="dark:text-slate-200">{{ effect.held ? 'Yes' : 'No' }}</dd>
+          <dt
+            class="text-xs text-gray-500 dark:text-slate-400"
+            :title="HELD_HELP"
+          >
+            Held by the agent
+          </dt>
+          <dd class="dark:text-slate-200" data-test="effect-held">
+            {{ effect.held ? 'Yes' : 'No' }}
+            <span class="block text-xs text-gray-500 dark:text-slate-400">{{
+              HELD_HELP
+            }}</span>
+          </dd>
         </div>
       </dl>
     </PageCard>
@@ -80,7 +99,7 @@
           starts{{
             canRedeliver
               ? ', or Redeliver sends it now.'
-              : ', or when someone who can edit the rule redelivers it.'
+              : ', or when someone who can edit the effect redelivers it.'
           }}
         </p>
         <p class="text-gray-700 dark:text-slate-300">
@@ -96,7 +115,7 @@
         v-if="!effect.applied"
         class="text-sm text-gray-500 dark:text-slate-400"
       >
-        The effector hasn't reported on this effect yet.
+        The effector hasn't reported on this instance yet.
       </p>
       <div v-else class="space-y-2 text-sm" data-test="effect-applied">
         <p>
@@ -140,7 +159,7 @@
         v-if="!subjects.length"
         class="text-sm text-gray-500 dark:text-slate-400"
       >
-        No subject is behind this effect now.
+        No subject is behind this instance now.
       </p>
       <ul v-else class="divide-y divide-ccf-300 dark:divide-slate-700">
         <li
@@ -304,7 +323,7 @@
     <PageCard v-if="effect.document">
       <JsonBlock
         :value="effect.document"
-        summary="Effect document (as delivered now)"
+        summary="Instance document (as delivered now)"
       />
     </PageCard>
   </div>
@@ -322,12 +341,22 @@ import PageCard from '@/components/PageCard.vue';
 import PrimaryButton from '@/volt/PrimaryButton.vue';
 import JsonBlock from './JsonBlock.vue';
 import StatusTag from './StatusTag.vue';
-import { formatAge, formatDateTime, shortId } from './format';
+import {
+  failedReportNote,
+  formatAge,
+  formatDateTime,
+  generationSummary,
+  settledButFailed,
+  shortId,
+} from './format';
+import { TOOLTIPS } from '@/config/tooltips';
 import type {
   Effect,
   EffectDelivery,
   EffectHistoryEntry,
 } from '@/types/effectors';
+
+const HELD_HELP = TOOLTIPS['effect.instance.held'];
 
 const props = withDefaults(
   defineProps<{

@@ -88,9 +88,17 @@ describe('EffectDetail', () => {
       },
       global: { stubs },
     });
-    expect(wrapper.text()).toContain('rule Payments alerts');
+    expect(wrapper.text()).toContain('effect Payments alerts');
     expect(wrapper.find('[data-test="effect-generations"]').text()).toBe(
-      '4 / 3',
+      'generation 4, last reported 3 (failed)',
+    );
+    // Active, but the last report failed.
+    expect(wrapper.find('[data-test="effect-failed-report"]').text()).toBe(
+      "Active, but the effector's last report failed: nothing may have been applied.",
+    );
+    expect(wrapper.text()).toContain('Held by the agent');
+    expect(wrapper.find('[data-test="effect-held"]').text()).toContain(
+      'until it reports a final status for the current generation',
     );
     const applied = wrapper.find('[data-test="effect-applied"]');
     expect(applied.text()).toContain('failed');
@@ -168,7 +176,7 @@ describe('EffectDetail', () => {
     });
     const block = wrapper.find('[data-test="effect-delivery-failed"]');
     expect(block.text()).not.toContain('Redeliver sends it now');
-    expect(block.text()).toContain('someone who can edit the rule');
+    expect(block.text()).toContain('someone who can edit the effect');
   });
 
   it('shows no delivery failure when there is none', () => {

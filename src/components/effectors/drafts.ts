@@ -229,9 +229,7 @@ export function checkIdentity(
     } catch {
       re = undefined; // Not expressible in JS: leave it to the API.
     }
-    if (re && !re.test(rest)) {
-      return `The value must match ${declared.valuePattern}${declared.description ? ` (${declared.description})` : ''}.`;
-    }
+    if (re && !re.test(rest)) return schemeValueHint(declared);
   }
   const { include, exclude } = action.targets;
   if (include.length && !include.some((p) => patternMatches(p, value))) {
@@ -240,6 +238,124 @@ export function checkIdentity(
   const excluded = exclude.find((p) => patternMatches(p, value));
   if (excluded) return `${action.name} excludes ${excluded}.`;
   return undefined;
+}
+
+// ── Constant target expressions ──────────────────────────────────────────────────────
+
+const ESCAPES: Record<string, string> = {
+  n: '\n',
+  r: '\r',
+  t: '\t',
+  '\\': '\\',
+  '"': '"',
+  "'": "'",
+  '`': '`',
+  '?': '?',
+};
+
+/**
+ * Reads a CEL string literal (single or double quotes, simple escapes) at `pos`; returns
+ * its value and the position after it, or undefined for anything else (raw, triple-quoted
+ * or bytes literals, numeric escapes), which is then not treated as a constant.
+ */
+function readString(
+  src: string,
+  pos: number,
+): { value: string; end: number } | undefined {
+  const quote = src[pos];
+  if (quote !== '"' && quote !== "'") return undefined;
+  if (src.startsWith(quote.repeat(3), pos)) return undefined;
+  let value = '';
+  for (let i = pos + 1; i < src.length; i++) {
+    const c = src[i];
+    if (c === quote) return { value, end: i + 1 };
+    if (c === '\n') return undefined;
+    if (c === '\\') {
+      const e = ESCAPES[src[i + 1]];
+      if (e === undefined) return undefined;
+      value += e;
+      i++;
+    } else {
+      value += c;
+    }
+  }
+  return undefined;
+}
+
+function skipSpace(src: string, pos: number): number {
+  while (pos < src.length && /\s/.test(src[pos])) pos++;
+  return pos;
+}
+
+/**
+ * The identities a constant target expression always returns: a single string literal
+ * (`"slack-channel:#ops"`) or a list of them (`["a:b", 'c:d']`). Undefined for any other
+ * expression, whose values are only known when it runs (the preview shows them).
+ */
+export function constantIdentities(expr: string): string[] | undefined {
+  const src = expr.trim();
+  if (!src) return undefined;
+  const single = readString(src, 0);
+  if (single) return single.end === src.length ? [single.value] : undefined;
+  if (src[0] !== '[' || src[src.length - 1] !== ']') return undefined;
+  const out: string[] = [];
+  let pos = skipSpace(src, 1);
+  while (src[pos] !== ']') {
+    const item = readString(src, pos);
+    if (!item) return undefined;
+    out.push(item.value);
+    pos = skipSpace(src, item.end);
+    if (src[pos] === ',') pos = skipSpace(src, pos + 1);
+    else if (src[pos] !== ']') return undefined;
+  }
+  return pos === src.length - 1 && out.length ? out : undefined;
+}
+
+/**
+ * What a scheme's value should be, from its description and example: "Enter a Slack
+ * username, e.g. alice." (the pattern itself is shown as a hint next to the field).
+ */
+export function schemeValueHint(scheme: EffectorTargetScheme): string {
+  const d = scheme.description?.trim().replace(/\.$/, '');
+  // "A Slack username" reads as the object of "Enter"; other descriptions follow the
+  // scheme's name.
+  const what = !d
+    ? `a valid ${scheme.name} value`
+    : /^(a|an|the)\s/i.test(d)
+      ? d[0].toLowerCase() + d.slice(1)
+      : `a ${scheme.name} value (${d})`;
+  const example = scheme.example ? splitIdentity(scheme.example).value : '';
+  return `Enter ${what}${example ? `, e.g. ${example}` : ''}.`;
+}
+
+/** A target glob made concrete for a placeholder: `#ccf-*` → `#ccf-alerts`. */
+function sampleOfGlob(glob: string): string {
+  return glob.replace(/\\(.)|\*+|\?/g, (m, escaped?: string) =>
+    escaped !== undefined ? escaped : m === '?' ? 'x' : 'alerts',
+  );
+}
+
+/**
+ * An example identity for an action's scheme that the action accepts: the scheme's
+ * example when the action's `targets.include` allows it, else one made from the first
+ * include pattern for the scheme. Undefined when the action has neither.
+ */
+export function placeholderIdentity(
+  action: EffectorAction | undefined,
+  scheme: string | undefined,
+): string | undefined {
+  if (!action || !scheme) return undefined;
+  const example = acceptedSchemes(action).find(
+    (s) => s.name === scheme,
+  )?.example;
+  const include = action.targets.include.filter(
+    (p) => splitIdentity(p).scheme === scheme,
+  );
+  if (!include.length) return example;
+  if (example && include.some((p) => patternMatches(p, example))) {
+    return example;
+  }
+  return `${scheme}:${sampleOfGlob(splitIdentity(include[0]).value)}`;
 }
 
 /** A short description of an action's target: the identity or the expression. */

@@ -22,7 +22,7 @@ const routeNames = [
   'admin-risk-templates',
   'admin-risks',
   'admin-roles',
-  'admin-rules',
+  'admin-effects',
   'admin-ssp-templates',
   'admin-subject-templates',
   'assessment-plans',
@@ -53,6 +53,7 @@ const realPaths: Record<string, string> = {
   'catalog-list': '/catalogs',
   'system:overview': '/system',
   'system:evidence': '/system/evidence',
+  'admin-effects': '/admin/effects',
 };
 
 function createTestRouter() {
@@ -82,6 +83,12 @@ function createTestRouter() {
       {
         path: '/catalogs/:id',
         name: 'catalog-view',
+        component: { template: '<div />' },
+      },
+      // An effect instance page, under the "Effects" nav item's path.
+      {
+        path: '/admin/effects/:id/instances/:effectId',
+        name: 'admin-effect-instance',
         component: { template: '<div />' },
       },
     ],
@@ -187,6 +194,31 @@ describe('LeftSideNav active-section persistence', () => {
     expect(findCategory('Control Definitions')?.props('active')).toBe(false);
     expect(findChildLink('catalog-list')?.props('active')).toBe(false);
     expect(findCategory('Integrations')?.props('active')).toBe(true);
+  });
+
+  it('highlights Effects on an effect instance page', async () => {
+    const router = createTestRouter();
+    await router.push({
+      name: 'admin-effect-instance',
+      params: { id: 'r1', effectId: 'e1' },
+    });
+    await router.isReady();
+
+    const wrapper = mountNav(router);
+    const effects = wrapper
+      .findAllComponents(SideNavLink)
+      .find(
+        (link) =>
+          (link.props('to') as { name?: string } | undefined)?.name ===
+          'admin-effects',
+      );
+    expect(effects?.props('active')).toBe(true);
+    expect(
+      wrapper
+        .findAllComponents(SideNavCategory)
+        .find((category) => category.props('title') === 'Integrations')
+        ?.props('active'),
+    ).toBe(true);
   });
 
   it('keeps Configure System highlighted on any of its tabs', async () => {

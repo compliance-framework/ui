@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   params: { id: 'r1' } as Record<string, string>,
   getRule: vi.fn(),
   listRuleEffects: vi.fn(),
+  listEffectorActions: vi.fn(),
 }));
 
 vi.mock('vue-router', () => ({
@@ -20,6 +21,9 @@ vi.mock('@/composables/effectors', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/composables/effectors')>()),
   useRules: () => ({ getRule: state.getRule }),
   useEffects: () => ({ listRuleEffects: state.listRuleEffects }),
+  useEffectorActions: () => ({
+    listEffectorActions: state.listEffectorActions,
+  }),
 }));
 
 const stubs = {
@@ -51,6 +55,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.getRule.mockResolvedValue(rule);
   state.listRuleEffects.mockResolvedValue([]);
+  state.listEffectorActions.mockResolvedValue([]);
 });
 
 describe('RuleDetailView', () => {
@@ -78,5 +83,49 @@ describe('RuleDetailView', () => {
       'Network Error',
     );
     expect(wrapper.find('[data-test="effects-empty"]').exists()).toBe(false);
+  });
+
+  it("titles the actions' parameters from the effector actions' schemas", async () => {
+    state.getRule.mockResolvedValue({
+      ...rule,
+      actions: [
+        {
+          id: 'a1',
+          effector: { agent: 'ag', agentName: 'n', action: 'notify' },
+          target: { identity: 'slack-channel:#a' },
+          params: { show_labels: true },
+          status: 'ok',
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    });
+    state.listEffectorActions.mockResolvedValue([
+      {
+        agent: 'ag',
+        name: 'notify',
+        params: {
+          schema: {
+            type: 'object',
+            properties: {
+              show_labels: { type: 'boolean', title: 'Show labels' },
+            },
+          },
+        },
+      },
+    ]);
+    const wrapper = mount(RuleDetailView, { global: { stubs } });
+    await flushPromises();
+    expect(state.listEffectorActions).toHaveBeenCalled();
+    expect(wrapper.find('[data-test="rule-action-param-label"]').text()).toBe(
+      'Show labels',
+    );
+  });
+
+  it('still shows the actions when the effector actions fail to load', async () => {
+    state.listEffectorActions.mockRejectedValue(new Error('Network Error'));
+    const wrapper = mount(RuleDetailView, { global: { stubs } });
+    await flushPromises();
+    expect(wrapper.find('[data-test="rule-when"]').exists()).toBe(true);
   });
 });

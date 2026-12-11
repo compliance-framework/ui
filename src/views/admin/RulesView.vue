@@ -1,5 +1,5 @@
 <template>
-  <PageHeader>Rules</PageHeader>
+  <PageHeader>Effects</PageHeader>
   <PageSubHeader>
     When a condition holds over a source's subjects, have effectors act on
     targets
@@ -8,10 +8,10 @@
   <div class="mt-6 space-y-4">
     <div v-if="canCreate" class="flex justify-end">
       <RouterLinkButton
-        :to="{ name: 'admin-rule-create' }"
+        :to="{ name: 'admin-effect-create' }"
         data-test="rule-create"
       >
-        New rule
+        New effect
       </RouterLinkButton>
     </div>
     <RuleList
@@ -73,17 +73,17 @@ async function applyEnabled(rule: Rule, enabled: boolean) {
     await setRuleEnabled(rule.id, enabled);
     toast.add({
       severity: 'success',
-      summary: enabled ? 'Rule enabled' : 'Rule disabled',
+      summary: enabled ? 'Effect enabled' : 'Effect disabled',
       detail: enabled
         ? `"${rule.name}" is evaluated again from scratch.`
-        : `"${rule.name}" is disabled and its effects are cleared.`,
+        : `"${rule.name}" is disabled and its instances are cleared.`,
       life: 3000,
     });
   } catch (error) {
     toast.add({
       severity: 'error',
       summary: 'Update failed',
-      detail: errorMessage(error, 'Failed to change the rule.'),
+      detail: errorMessage(error, 'Failed to change the effect.'),
       life: 4000,
     });
   } finally {
@@ -101,8 +101,8 @@ function onToggle(rule: Rule, enabled: boolean) {
   // toggle back. One reload each: a second listRules would abort the first.
   let accepted = false;
   confirm.require({
-    header: 'Disable rule',
-    message: `Disable "${rule.name}"? Every active effect is cleared: blocks are lifted and notifications resolved.`,
+    header: 'Disable effect',
+    message: `Disable "${rule.name}"? Every active instance is cleared: blocks are lifted and notifications resolved.`,
     rejectProps: { label: 'Cancel', severity: 'secondary', outlined: true },
     acceptProps: { label: 'Disable', severity: 'danger' },
     accept: () => {
@@ -117,8 +117,8 @@ function onToggle(rule: Rule, enabled: boolean) {
 
 function onDelete(rule: Rule) {
   confirm.require({
-    header: 'Delete rule',
-    message: `Delete "${rule.name}"? Its effects are cleared. This can't be undone.`,
+    header: 'Delete effect',
+    message: `Delete "${rule.name}"? Its instances are cleared. This can't be undone.`,
     rejectProps: { label: 'Cancel', severity: 'secondary', outlined: true },
     acceptProps: { label: 'Delete', severity: 'danger' },
     accept: async () => {
@@ -126,7 +126,7 @@ function onDelete(rule: Rule) {
         await deleteRule(rule.id);
         toast.add({
           severity: 'success',
-          summary: 'Rule deleted',
+          summary: 'Effect deleted',
           detail: `"${rule.name}" was deleted.`,
           life: 3000,
         });
@@ -134,7 +134,7 @@ function onDelete(rule: Rule) {
         toast.add({
           severity: 'error',
           summary: 'Delete failed',
-          detail: errorMessage(error, 'Failed to delete the rule.'),
+          detail: errorMessage(error, 'Failed to delete the effect.'),
           life: 4000,
         });
       }

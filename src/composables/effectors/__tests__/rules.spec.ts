@@ -4,7 +4,14 @@ import { useRules } from '../useRules';
 import { useRuleActions } from '../useRuleActions';
 import { useRulePreview } from '../useRulePreview';
 import { useRuleSources } from '../useRuleSources';
-import { fieldErrorsOf, scopedFieldErrors, errorMessage } from '../errors';
+import {
+  fieldErrorsOf,
+  scopedFieldErrors,
+  errorMessage,
+  withoutActionErrors,
+  actionIndexOf,
+  withoutFieldErrors,
+} from '../errors';
 import { resetApiMock, respondWith, sent } from './apiMock';
 
 vi.mock('@/composables/axios', () => import('./apiMock'));
@@ -356,5 +363,63 @@ describe('errors', () => {
     const err = await getRule('x').catch((e: unknown) => e);
     expect(fieldErrorsOf(err)).toBeUndefined();
     expect(errorMessage(err, 'fallback')).toBe('no read');
+  });
+
+  it('reads field errors from a 409 that names fields (a duplicate name)', async () => {
+    respondWith(() => ({
+      status: 409,
+      body: { errors: { name: 'an effect with this name exists' } },
+    }));
+    const { getRule } = useRules();
+    const named = await getRule('x').catch((e: unknown) => e);
+    expect(fieldErrorsOf(named)).toEqual({
+      name: 'an effect with this name exists',
+    });
+    respondWith(() => ({
+      status: 409,
+      body: { errors: { body: 'conflict' } },
+    }));
+    const bodyOnly = await getRule('x').catch((e: unknown) => e);
+    expect(fieldErrorsOf(bodyOnly)).toBeUndefined();
+    expect(errorMessage(bodyOnly, 'fallback')).toBe('conflict');
+  });
+
+  it('drops field errors by key, keeping the object when nothing changes', () => {
+    const errors = { name: 'x', 'trigger.when': 'y' };
+    expect(withoutFieldErrors(errors, ['name'])).toEqual({
+      'trigger.when': 'y',
+    });
+    expect(withoutFieldErrors(errors, ['trigger.for'])).toBe(errors);
+  });
+
+  it("drops a removed action's errors and moves the later actions' up a row", () => {
+    expect(
+      withoutActionErrors(
+        {
+          name: 'x',
+          actions: 'at least one',
+          'actions[0].delay': 'a',
+          'actions[1].target.identity': 'b',
+          'actions[1]': 'c',
+          'actions[2].params.channel': 'd',
+          'actions[12].delay': 'e',
+        },
+        1,
+      ),
+    ).toEqual({
+      name: 'x',
+      actions: 'at least one',
+      'actions[0].delay': 'a',
+      'actions[1].params.channel': 'd',
+      'actions[11].delay': 'e',
+    });
+  });
+
+  it('reads the action index of an actions[i] key', () => {
+    expect(actionIndexOf('actions[0]')).toBe(0);
+    expect(actionIndexOf('actions[12].target.identity')).toBe(12);
+    expect(actionIndexOf('actions[3][1]')).toBe(3);
+    expect(actionIndexOf('actions')).toBeUndefined();
+    expect(actionIndexOf('trigger.when')).toBeUndefined();
   });
 });

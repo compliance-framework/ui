@@ -109,7 +109,7 @@ describe('AgentEffectorTab', () => {
   it.each<[AgentEffectorStatus, string]>([
     ['not-set', 'No base URL is set'],
     ['pending-verify', 'Waiting for the agent to answer'],
-    ['ready', 'effects are delivered'],
+    ['ready', 'effect instances are delivered'],
     ['failing', 'Deliveries to this agent are failing'],
   ])('explains the %s status', async (status, text) => {
     state.getAgentEffector.mockResolvedValue(
@@ -136,8 +136,16 @@ describe('AgentEffectorTab', () => {
     expect(actions).toContain('notify-platform');
     expect(actions).toContain('state, event');
     expect(actions).toContain('except slack-channel:#platform-secret');
+    // An action's `effect` (notify, remediate-apply) is its kind: "Effect" names the
+    // user's trigger + actions.
+    const headers = wrapper
+      .findAll('[data-test="effector-actions"] th')
+      .map((th) => th.text());
+    expect(headers).toContain('Kind');
+    expect(headers).toContain('Trigger kinds');
+    expect(headers).not.toContain('Effect');
     expect(wrapper.find('[data-test="effector-used-by"]').text()).toBe(
-      '3 rule action(s) in 2 rule(s) (1 degraded).',
+      '3 effect action(s) in 2 effect(s) (1 degraded).',
     );
     expect(
       wrapper
@@ -146,9 +154,11 @@ describe('AgentEffectorTab', () => {
     ).toEqual(['Payments', 'Payments', 'Baseline']);
     expect(
       wrapper.find('[data-test="effector-used-by-rule"]').attributes('data-to'),
-    ).toBe(JSON.stringify({ name: 'admin-rule-detail', params: { id: 'r1' } }));
+    ).toBe(
+      JSON.stringify({ name: 'admin-effect-detail', params: { id: 'r1' } }),
+    );
     expect(wrapper.find('[data-test="effector-deliveries"]').text()).toBe(
-      '99.8% delivered (998 of 1000, 2 failed)',
+      'Webhook calls accepted: 998 of 1000, 2 failed',
     );
   });
 
@@ -165,7 +175,7 @@ describe('AgentEffectorTab', () => {
     );
   });
 
-  it('leaves checking the base URL to the API and saves it', async () => {
+  it('accepts http and https base URLs and saves them', async () => {
     state.getAgentEffector.mockResolvedValue(
       view({ status: 'not-set', baseUrl: undefined }),
     );
@@ -179,7 +189,7 @@ describe('AgentEffectorTab', () => {
     expect(save.attributes('disabled'), 'empty').toBeDefined();
     await input.setValue('   ');
     expect(save.attributes('disabled'), 'blank').toBeDefined();
-    // No client-side https check: an API that allows insecure webhooks accepts http.
+    // No client-side https-only check: an API that allows insecure webhooks accepts http.
     await input.setValue('http://new.example');
     expect(wrapper.find('[data-test="effector-base-url-error"]').exists()).toBe(
       false,
@@ -246,6 +256,81 @@ describe('AgentEffectorTab', () => {
     );
     expect(wrapper.find('[data-test="effector-instances"]').exists()).toBe(
       true,
+    );
+  });
+
+  it('checks the base URL as it is typed, server errors first', async () => {
+    state.getAgentEffector.mockResolvedValue(
+      view({ status: 'not-set', baseUrl: undefined }),
+    );
+    const wrapper = mountTab();
+    await flushPromises();
+    const form = wrapper.find('[data-test="effector-base-url-form"]');
+    // The field's own check replaces the browser's bubble for type="url".
+    expect(form.attributes('novalidate')).toBeDefined();
+    const input = wrapper.find('[data-test="effector-base-url"]');
+    const save = wrapper.find('[data-test="effector-base-url-save"]');
+    const error = () => wrapper.find('[data-test="effector-base-url-error"]');
+    for (const [value, message] of [
+      ['agent.example', 'Enter an absolute URL'],
+      ['ftp://agent.example', 'Use an http or https URL'],
+      ['https://user:pw@agent.example', 'user name or password'],
+      ['https://agent.example/?a=1', 'Remove the query'],
+      ['https://agent.example/?', 'Remove the query'],
+      ['https://agent.example/#x', 'Remove the fragment'],
+    ]) {
+      await input.setValue(value);
+      expect(error().text()).toContain(message);
+      expect(save.attributes('disabled')).toBeDefined();
+    }
+    await input.setValue('https://agent.example/base');
+    expect(error().exists()).toBe(false);
+    expect(save.attributes('disabled')).toBeUndefined();
+    state.setBaseUrl.mockRejectedValue(
+      Object.assign(new AxiosError('422'), {
+        response: {
+          status: 422,
+          data: { errors: { 'base-url': 'must use https' } },
+          statusText: '',
+          headers: {},
+          config: { headers: new AxiosHeaders() },
+        },
+      }),
+    );
+    await form.trigger('submit');
+    await flushPromises();
+    expect(error().text()).toBe('must use https');
+    await input.setValue('https://agent.example/other');
+    expect(error().exists()).toBe(false);
+  });
+
+  it('says how many instances failed to apply when the API reports it', async () => {
+    state.getAgentEffector.mockResolvedValue(
+      view({
+        deliveries: { attempts: 7, delivered: 7, failed: 0, appliedFailed: 2 },
+      }),
+    );
+    const wrapper = mountTab();
+    await flushPromises();
+    const d = wrapper.find('[data-test="effector-deliveries"]');
+    expect(d.text()).toContain('Webhook calls accepted: 7 of 7');
+    expect(d.text()).not.toContain('failed,');
+    expect(wrapper.find('[data-test="effector-applied-failed"]').text()).toBe(
+      '2 instances failed to apply',
+    );
+  });
+
+  it('says when there were no webhook calls, without applied failures', async () => {
+    state.getAgentEffector.mockResolvedValue(
+      view({ deliveries: { attempts: 0, delivered: 0, failed: 0 } }),
+    );
+    const wrapper = mountTab();
+    await flushPromises();
+    expect(wrapper.find('[data-test="effector-deliveries"]').text()).toBe(
+      'No webhook calls',
+    );
+    expect(wrapper.find('[data-test="effector-applied-failed"]').exists()).toBe(
+      false,
     );
   });
 });

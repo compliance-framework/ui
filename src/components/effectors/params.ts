@@ -138,6 +138,28 @@ export function humanize(key: string): string {
   return words ? words[0].toUpperCase() + words.slice(1) : key;
 }
 
+/**
+ * A parameter's path as the form titles it, joined with " › ": "Direct collaborators ›
+ * Enforce direct collaborators", "When it fires › Title". The `on` that holds the
+ * transitions is left out, as the form shows each transition as its own panel.
+ */
+export function paramLabel(
+  schema: ParamSchema | null | undefined,
+  path: string,
+): string {
+  const keys = split(path);
+  const parts: string[] = [];
+  keys.forEach((key, i) => {
+    const sub = keys.slice(0, i + 1).join('.');
+    const s = schemaAt(schema, sub);
+    if (sub === 'on' && !s?.title && keys.length > 2) return;
+    const transition =
+      i === 1 && keys[0] === 'on' ? TRANSITION_LABELS[key] : undefined;
+    parts.push(s?.title ?? transition ?? humanize(key));
+  });
+  return parts.join(' › ');
+}
+
 // ── The form's layout ─────────────────────────────────────────────────────────────────
 //
 // The rule builder shows the top-level parameters as one panel and each `on.<transition>`
@@ -375,8 +397,8 @@ export function panelNote(use: PanelUse, ctx: PanelContext): string {
       return 'Set Repeat to use this';
     case 'unused':
       return ctx.ruleKind === 'event'
-        ? 'Not used by event rules'
-        : 'Not used by state rules';
+        ? 'Not used by event triggers'
+        : 'Not used by state triggers';
     default:
       return '';
   }

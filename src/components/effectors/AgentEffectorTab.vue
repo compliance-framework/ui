@@ -51,13 +51,28 @@
             </dt>
             <dd class="dark:text-slate-200" data-test="effector-deliveries">
               {{ deliverySummary }}
+              <span
+                v-if="effector.deliveries?.appliedFailed"
+                class="block font-medium text-red-600 dark:text-red-400"
+                data-test="effector-applied-failed"
+                >{{ effector.deliveries.appliedFailed }}
+                {{
+                  effector.deliveries.appliedFailed === 1
+                    ? 'instance'
+                    : 'instances'
+                }}
+                failed to apply</span
+              >
             </dd>
           </div>
         </dl>
 
+        <!-- novalidate: the field's own check (below) explains what's wrong, rather than
+             the browser's bubble for type="url". -->
         <form
           v-if="isAdmin"
           class="flex flex-wrap items-start gap-2"
+          novalidate
           data-test="effector-base-url-form"
           @submit.prevent="saveBaseUrl"
         >
@@ -76,11 +91,11 @@
               data-test="effector-base-url"
             />
             <p
-              v-if="serverBaseUrlError"
+              v-if="baseUrlError"
               class="text-sm text-red-500 mt-1"
               data-test="effector-base-url-error"
             >
-              {{ serverBaseUrlError }}
+              {{ baseUrlError }}
             </p>
             <p v-else class="text-xs text-gray-500 dark:text-slate-400 mt-1">
               The API delivers to {base URL}/v1/webhook. Changing it resets the
@@ -90,7 +105,9 @@
           <PrimaryButton
             type="submit"
             class="mt-6"
-            :disabled="saving || !baseUrlChanged || baseUrlEmpty"
+            :disabled="
+              saving || !baseUrlChanged || baseUrlEmpty || !!clientBaseUrlError
+            "
             data-test="effector-base-url-save"
           >
             {{ saving ? 'Saving...' : 'Save' }}
@@ -160,8 +177,8 @@
               <tr>
                 <th class="text-left p-2 font-semibold">Action</th>
                 <th class="text-left p-2 font-semibold">Plugin</th>
-                <th class="text-left p-2 font-semibold">Effect</th>
-                <th class="text-left p-2 font-semibold">Rule kinds</th>
+                <th class="text-left p-2 font-semibold">Kind</th>
+                <th class="text-left p-2 font-semibold">Trigger kinds</th>
                 <th class="text-left p-2 font-semibold">Targets</th>
               </tr>
             </thead>
@@ -218,7 +235,7 @@
         <ul v-if="effector?.usedBy.length" class="text-sm space-y-1">
           <li v-for="u in effector.usedBy" :key="u.ruleActionId">
             <RouterLink
-              :to="{ name: 'admin-rule-detail', params: { id: u.ruleId } }"
+              :to="{ name: 'admin-effect-detail', params: { id: u.ruleId } }"
               class="text-blue-700 dark:text-blue-300 hover:underline"
               data-test="effector-used-by-rule"
               >{{ u.ruleName }}</RouterLink
@@ -245,6 +262,7 @@ import FormInput from '@/components/forms/FormInput.vue';
 import PrimaryButton from '@/volt/PrimaryButton.vue';
 import StatusTag from './StatusTag.vue';
 import { formatAge, formatDateTime, shortId } from './format';
+import { checkBaseUrl } from './validate';
 import {
   errorMessage,
   fieldErrorsOf,
@@ -259,7 +277,7 @@ const STATUS_TEXT: Record<AgentEffectorStatus, string> = {
     'No base URL is set, so nothing is delivered. Set one to use this agent as an effector.',
   'pending-verify':
     'Waiting for the agent to answer the verification challenge at its base URL. Nothing is delivered until it does.',
-  ready: 'Verified: effects are delivered to this agent.',
+  ready: 'Verified: effect instances are delivered to this agent.',
   failing: 'Deliveries to this agent are failing.',
 };
 
@@ -283,28 +301,37 @@ const baseUrlChanged = computed(
   () => baseUrl.value.trim() !== (effector.value?.baseUrl ?? ''),
 );
 
-// The API validates the base URL (https, unless it allows insecure webhooks; no query
-// or fragment) and its 422 is shown next to the field. The UI only needs a value.
 const baseUrlEmpty = computed(() => !baseUrl.value.trim());
+
+// What the UI can check of the base URL: an absolute http(s) URL with a host and no
+// query, fragment or credentials. The API checks again (https only, unless it allows
+// insecure webhooks) and its 422 is shown next to the field, ahead of this.
+const clientBaseUrlError = computed(() =>
+  baseUrlEmpty.value ? undefined : checkBaseUrl(baseUrl.value.trim()),
+);
+const baseUrlError = computed(
+  () => serverBaseUrlError.value ?? clientBaseUrlError.value,
+);
 
 // The API's error is about the value it was given: editing the field clears it.
 watch(baseUrl, () => {
   serverBaseUrlError.value = undefined;
 });
 
+// What the numbers count: webhook calls the agent accepted (not whether the instances
+// they carried were applied; that is `appliedFailed`).
 const deliverySummary = computed(() => {
   const d = effector.value?.deliveries;
-  if (!d || !d.attempts) return 'None';
-  const pct = Math.round((d.delivered / d.attempts) * 1000) / 10;
-  return `${pct}% delivered (${d.delivered} of ${d.attempts}${d.failed ? `, ${d.failed} failed` : ''})`;
+  if (!d || !d.attempts) return 'No webhook calls';
+  return `Webhook calls accepted: ${d.delivered} of ${d.attempts}${d.failed ? `, ${d.failed} failed` : ''}`;
 });
 
 const usedBySummary = computed(() => {
   const used = effector.value?.usedBy ?? [];
-  if (!used.length) return 'No rule uses this agent.';
+  if (!used.length) return 'No effect uses this agent.';
   const rules = new Set(used.map((u) => u.ruleId)).size;
   const degraded = used.filter((u) => u.status === 'degraded').length;
-  return `${used.length} rule action(s) in ${rules} rule(s)${degraded ? ` (${degraded} degraded)` : ''}.`;
+  return `${used.length} effect action(s) in ${rules} effect(s)${degraded ? ` (${degraded} degraded)` : ''}.`;
 });
 
 async function load() {
@@ -325,7 +352,7 @@ onMounted(async () => {
 });
 
 async function saveBaseUrl() {
-  if (baseUrlEmpty.value) return;
+  if (baseUrlEmpty.value || clientBaseUrlError.value) return;
   saving.value = true;
   serverBaseUrlError.value = undefined;
   try {

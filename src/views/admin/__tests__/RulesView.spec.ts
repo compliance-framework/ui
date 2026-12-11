@@ -62,7 +62,7 @@ describe('RulesView', () => {
     await flushPromises();
     await wrapper.find('[data-test="rule-enabled"]').setValue(false);
     const options = state.confirmRequire.mock.calls[0][0];
-    expect(options.message).toContain('Every active effect is cleared');
+    expect(options.message).toContain('Every active instance is cleared');
     expect(state.setRuleEnabled).not.toHaveBeenCalled();
     await options.accept();
     options.onHide();

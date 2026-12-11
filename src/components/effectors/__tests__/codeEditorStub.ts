@@ -3,16 +3,20 @@ import { defineComponent, h } from 'vue';
 
 export const CodeEditor = defineComponent({
   name: 'CodeEditor',
-  props: [
-    'modelValue',
-    'readonly',
-    'language',
-    'languageOptions',
-    'diagnostics',
-    'label',
-    'minHeight',
-    'maxHeight',
-  ],
+  props: {
+    modelValue: null,
+    readonly: Boolean,
+    language: null,
+    languageOptions: null,
+    diagnostics: null,
+    label: null,
+    minHeight: null,
+    maxHeight: null,
+    // Boolean props: a bare attribute (`tab-moves-focus`) is true.
+    tabMovesFocus: Boolean,
+    lineWrapping: Boolean,
+    gutters: null,
+  },
   emits: ['update:modelValue'],
   setup(props, { emit }) {
     return () =>

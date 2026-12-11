@@ -19,13 +19,32 @@ export function statusOf(error: unknown): number | undefined {
   return isAxiosError(error) ? error.response?.status : undefined;
 }
 
-/** The field errors of a 422, or undefined for any other failure. */
+/**
+ * The field errors of a 422, or of a 409 that names fields, or undefined for any other
+ * failure. A 409 that only carries `body` is a message.
+ */
 export function fieldErrorsOf(error: unknown): FieldErrors | undefined {
-  if (statusOf(error) !== 422) return undefined;
+  const status = statusOf(error);
+  if (status !== 422 && status !== 409) return undefined;
   const errors = errorsOf(error);
   if (!errors) return undefined;
+  if (status === 409 && !Object.keys(errors).some((k) => k !== 'body')) {
+    return undefined;
+  }
   return Object.fromEntries(
     Object.entries(errors).map(([k, v]) => [k, String(v)]),
+  );
+}
+
+/** A copy of `errors` without `keys`; the same object when none of them is there. */
+export function withoutFieldErrors(
+  errors: FieldErrors,
+  keys: Iterable<string>,
+): FieldErrors {
+  const drop = [...keys].filter((k) => k in errors);
+  if (!drop.length) return errors;
+  return Object.fromEntries(
+    Object.entries(errors).filter(([k]) => !drop.includes(k)),
   );
 }
 
@@ -55,4 +74,35 @@ export function scopedFieldErrors(
       .filter(([k]) => k.startsWith(prefix))
       .map(([k, v]) => [k.slice(prefix.length), v]),
   );
+}
+
+const ACTION_KEY = /^actions\[(\d+)\](.*)$/;
+
+/** The action an `actions[i]…` key belongs to (`i`), or undefined for any other key. */
+export function actionIndexOf(key: string): number | undefined {
+  const m = ACTION_KEY.exec(key);
+  return m ? Number(m[1]) : undefined;
+}
+
+/**
+ * `errors` after action `removed` is taken out of the list: its own `actions[removed]…`
+ * errors go, and those of the actions after it move up a row (`actions[2].x` becomes
+ * `actions[1].x`), so each stays on its action. Other keys are kept.
+ */
+export function withoutActionErrors(
+  errors: FieldErrors,
+  removed: number,
+): FieldErrors {
+  const next: FieldErrors = {};
+  for (const [key, msg] of Object.entries(errors)) {
+    const m = ACTION_KEY.exec(key);
+    if (!m) {
+      next[key] = msg;
+      continue;
+    }
+    const i = Number(m[1]);
+    if (i < removed) next[key] = msg;
+    else if (i > removed) next[`actions[${i - 1}]${m[2]}`] = msg;
+  }
+  return next;
 }

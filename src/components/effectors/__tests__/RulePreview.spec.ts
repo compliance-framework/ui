@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick, ref } from 'vue';
 import RulePreview from '../RulePreview.vue';
 import {
   resetApiMock,
@@ -104,6 +105,13 @@ describe('RulePreview', () => {
     expect(summary).toContain('7 ms');
     expect(summary).toContain('2–9');
     expect(wrapper.text()).toContain('webhook pending-verify');
+    // Registration of the action, and the targets its checks reject.
+    expect(
+      wrapper.find('[data-test="preview-action-registration"]').text(),
+    ).toBe('degraded');
+    expect(wrapper.find('[data-test="preview-action-rejected"]').text()).toBe(
+      '1 rejected',
+    );
     expect(wrapper.text()).toContain('1 subject(s) resolved to no target');
     const targets = wrapper.findAll('[data-test="preview-target"]');
     expect(targets[0].attributes('data-allowed')).toBe('true');
@@ -151,6 +159,93 @@ describe('RulePreview', () => {
     await flushPromises();
     expect(wrapper.find('[data-test="preview-message"]').text()).toContain(
       'needs read',
+    );
+    // Not a validation result: the parent keeps its field errors.
+    expect(wrapper.emitted('field-errors')).toBeUndefined();
+  });
+
+  it('drops a result that comes back after the effect was edited', async () => {
+    let answer!: (res: { status: number; body: unknown }) => void;
+    respondWith(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const current = ref(input);
+    const wrapper = mount(RulePreview, {
+      props: { input: () => current.value },
+    });
+    await wrapper.find('[data-test="preview-run"]').trigger('click');
+    // The user fixes `when` while the preview of the old one runs.
+    current.value = {
+      ...input,
+      trigger: { ...input.trigger, when: 'subject.status == "ok"' },
+    };
+    await nextTick();
+    answer({
+      status: 422,
+      body: { errors: { 'trigger.when': 'line 1, col 9: undefined field' } },
+    });
+    await flushPromises();
+    expect(wrapper.emitted('field-errors')).toBeUndefined();
+    expect(wrapper.find('[data-test="preview-invalid"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="preview-summary"]').exists()).toBe(false);
+    // A preview of the input as it is now reports again.
+    respondWith(() => ({ body }));
+    await wrapper.find('[data-test="preview-run"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.emitted('field-errors')?.at(-1)).toEqual([{}]);
+    expect(wrapper.find('[data-test="preview-summary"]').exists()).toBe(true);
+  });
+
+  it('clears its results when the effect changes', async () => {
+    respondWith(() => ({
+      status: 422,
+      body: { errors: { 'trigger.when': 'line 1, col 9: undefined field' } },
+    }));
+    const current = ref(input);
+    const wrapper = mount(RulePreview, {
+      props: { input: () => current.value },
+    });
+    await wrapper.find('[data-test="preview-run"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-test="preview-invalid"]').exists()).toBe(true);
+    const emitted = wrapper.emitted('field-errors')?.length;
+    current.value = {
+      ...input,
+      trigger: { ...input.trigger, when: 'subject.status == "ok"' },
+    };
+    await nextTick();
+    expect(wrapper.find('[data-test="preview-invalid"]').exists()).toBe(false);
+    // The parent keeps its errors: a reset reports nothing.
+    expect(wrapper.emitted('field-errors')?.length).toBe(emitted);
+  });
+
+  it('calls a registered action "registered" and shows no rejected badge when all pass', async () => {
+    const action = body.data.actions[0];
+    respondWith(() => ({
+      body: {
+        data: {
+          ...body.data,
+          actions: [
+            {
+              ...action,
+              status: 'ok',
+              targets: action.targets.filter((t) => t.allowed),
+            },
+          ],
+        },
+      },
+    }));
+    const wrapper = mount(RulePreview, { props: { input: () => input } });
+    await wrapper.find('[data-test="preview-run"]').trigger('click');
+    await flushPromises();
+    expect(
+      wrapper.find('[data-test="preview-action-registration"]').text(),
+    ).toBe('registered');
+    expect(wrapper.find('[data-test="preview-action-rejected"]').exists()).toBe(
+      false,
     );
   });
 });
