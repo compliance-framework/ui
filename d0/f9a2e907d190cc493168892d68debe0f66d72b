@@ -1,0 +1,4 @@
+lisa-addressed:
+- Review 6330576809 (CORE-TEST-001, InlineScalarEditor NULLABLE): EffectorActions.spec covers on_clear "Plugin's default" / on_stale "Default (keep)" writing null and an overlay null reopening on that option.
+- UI-COMP-001: dark: variants on "No actions." (EffectorActionsSection) and "(file value)" / "None." (StringListEditor).
+- Review body Must-fix: effector added to LOCKED_KEYS (API LockedKeys / validate.go O3); OverlayDoc omits it; isForbiddenPointer, RawOverlayDialog forbidden-key check and LockedKeysPanel (effector rows only when the file sets the block, API defaults 15m/keep/10m/15m) follow; LOCKED_LEGEND names it.
