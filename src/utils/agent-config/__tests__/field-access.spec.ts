@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentInstanceSummary } from '@/types/agent-config';
+import { LOCKED_KEYS, type AgentInstanceSummary } from '@/types/agent-config';
 import {
   accessPopulation,
   accessTooltip,
@@ -52,13 +52,24 @@ const report = (id: string) =>
   });
 
 describe('field access (R71)', () => {
-  it('forbids api.*, daemon and remote_config.* only, whatever the instances', () => {
+  it('forbids api.*, daemon, remote_config.* and effector.* only, whatever the instances', () => {
     expect(isForbiddenPointer('/api/url')).toBe(true);
     expect(isForbiddenPointer('/daemon')).toBe(true);
     expect(isForbiddenPointer('/remote_config/mode')).toBe(true);
+    expect(isForbiddenPointer('/effector')).toBe(true);
+    expect(isForbiddenPointer('/effector/defaults/on_stale')).toBe(true);
     expect(isForbiddenPointer('/verbosity')).toBe(false);
+    // Only the top-level block: an effector plugin's own fields are not locked keys.
+    expect(isForbiddenPointer('/plugins/effector/config/x')).toBe(false);
+    expect(fieldAccess('/effector/listen', [all('a')]).state).toBe('forbidden');
     expect(fieldAccess('/api/auth/client_id', []).state).toBe('forbidden');
     expect(fieldAccess('/daemon', [all('a')]).state).toBe('forbidden');
+  });
+
+  it('locks exactly the API LockedKeys (validate.go O3)', () => {
+    expect([...LOCKED_KEYS].sort()).toEqual(
+      ['api', 'daemon', 'effector', 'remote_config'].sort(),
+    );
   });
 
   it('zero reporting instances: editable without restrictions', () => {

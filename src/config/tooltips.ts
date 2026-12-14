@@ -68,6 +68,18 @@ export const TOOLTIPS = {
   /** Followed by the reported library version. */
   'agents.config.plugin.libVersion': 'Built on agent library',
   'agents.config.field.resetToFile': 'Reset to file value',
+  'agents.config.effector.locked':
+    "An overlay can never widen what an effector does, in any mode: change this in the agent's file",
+  'agents.config.effector.lastAction':
+    'An effector plugin needs at least one action: disable or remove the plugin instead',
+  'agents.config.effector.lastInclude':
+    "Targets are an allowlist and need at least one include pattern; adding one is forbidden, so change them in the agent's file",
+  'agents.config.effector.lastRuleKind':
+    'An empty list means every rule kind the plugin supports, which widens the action: keep at least one kind',
+  'agents.config.effector.ruleKindsAll':
+    "Empty: every rule kind the plugin supports. Narrowing it to named kinds is done in the agent's file, where the plugin's kinds are known",
+  'agents.config.effector.publishOff':
+    'Turning publish_targets on sends more data to CCF, which an overlay can never do',
   'agents.config.plugin.configKeyCase':
     "The agent lowercases and dot-splits keys that come from its file, and globs match case-sensitively; this key may not match the file's key",
 

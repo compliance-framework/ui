@@ -100,7 +100,12 @@
           :provenance="field('enabled')"
         />
       </EditableField>
-      <EditableField :ptr="p('schedule')" label="schedule" kind="cron">
+      <EditableField
+        v-if="!isEffector"
+        :ptr="p('schedule')"
+        label="schedule"
+        kind="cron"
+      >
         <template #label
           ><span class="text-gray-500 dark:text-slate-400"
             >Schedule</span
@@ -135,7 +140,7 @@
           :provenance="field('protocol_version')"
         />
       </EditableField>
-      <div class="md:col-span-2">
+      <div v-if="!isEffector" class="md:col-span-2">
         <EditableField
           :ptr="p('policies')"
           label="policies"
@@ -243,7 +248,15 @@
           </template>
         </EditableField>
       </div>
-      <div class="md:col-span-2">
+      <div v-if="isEffector" class="md:col-span-2">
+        <EffectorActionsSection
+          :plugin="name"
+          :doc="plugin!"
+          :base="base"
+          :overlay="overlay"
+        />
+      </div>
+      <div v-else class="md:col-span-2">
         <PolicyDataSection
           :plugin="name"
           :reported="plugin?.policy_data"
@@ -284,6 +297,7 @@ import EditableField from './effective/EditableField.vue';
 import MapFieldEditor from './effective/MapFieldEditor.vue';
 import PolicyDataSection from './effective/PolicyDataSection.vue';
 import PolicySourcesEditor from './editor/PolicySourcesEditor.vue';
+import EffectorActionsSection from './effective/EffectorActionsSection.vue';
 
 const props = defineProps<{
   name: string;
@@ -313,6 +327,8 @@ function field(key: string): Provenance {
   return provenanceOf(p(key), props.base ?? {}, props.overlay ?? {});
 }
 
+/** Effector plugins have actions instead of a schedule, policies and policy_data. */
+const isEffector = computed(() => props.plugin?.type === 'effector');
 const policies = computed(() => props.plugin?.policies ?? []);
 const scheduleText = computed(() =>
   describeCron5(props.plugin?.schedule ?? '* * * * *'),

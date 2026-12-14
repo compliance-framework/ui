@@ -24,6 +24,51 @@ export interface PluginDoc {
   labels?: Record<string, string | null> | null;
   policy_data?: Record<string, unknown> | null;
   policy_behavior?: Record<string, string[] | null> | null;
+  // Effector plugin fields (API pkg/agentconfig/types.go Plugin). Omitted = collector.
+  type?: PluginType | null;
+  actions?: Record<string, ActionDoc | null> | null;
+  /** Go durations. */
+  reconcile_interval?: string | null;
+  targets_refresh?: string | null;
+  on_stale?: string | null;
+  apply_timeout?: string | null;
+  reconcile_timeout?: string | null;
+  /** 0 = the agent default (4). */
+  max_concurrency?: number | null;
+}
+
+/** `''` or omitted means collector. */
+export type PluginType = 'collector' | 'effector' | '';
+
+/** An effector action's target allowlist (patterns of pkg/effector/targets). */
+export interface ActionTargetsDoc {
+  include?: string[] | null;
+  exclude?: string[] | null;
+}
+
+/** An action's operator controls over the rule parameters of its effect. */
+export interface ActionParamsDoc {
+  /** Free-form values, by parameter name. */
+  defaults?: Record<string, unknown> | null;
+  /** Parameters rules may not set: dotted paths, or "*" for every parameter. */
+  locked?: string[] | null;
+}
+
+/** One effector action, `plugins.<p>.actions.<name>` (API types.go Action). */
+export interface ActionDoc {
+  description?: string | null;
+  effect?: string | null;
+  targets?: ActionTargetsDoc | null;
+  /** Empty = every kind the plugin supports for the effect. */
+  rule_kinds?: string[] | null;
+  /** Empty = the plugin's default for the effect. */
+  on_clear?: string | null;
+  on_stale?: string | null;
+  targets_refresh?: string | null;
+  publish_targets?: boolean | null;
+  /** Free-form; the report masks secret values (R25). */
+  config?: Record<string, unknown> | null;
+  params?: ActionParamsDoc | null;
 }
 
 /** Normalized `remote_config` file block (R10, R29 defaults). */
@@ -38,6 +83,29 @@ export interface RemoteConfigDoc {
   overridable_config_flags?: string[];
   /** Default false. */
   allow_local_sources?: boolean;
+  /** Default []. `<plugin>:<action>:<key>` globs (MatchOverridableActionConfigFlag). */
+  overridable_action_config_flags?: string[];
+}
+
+/**
+ * The top-level `effector` block (API types.go Effector): the webhook listener and defaults for
+ * effector plugins. A locked key: set on the agent host only.
+ */
+export interface EffectorDoc {
+  listen?: string;
+  /** Masked in reports when it carries credentials (R25). */
+  public_url?: string;
+  tls?: { cert?: string; key?: string };
+  /** Default "15m". */
+  stale_after?: string;
+  defaults?: {
+    /** Default "keep". */
+    on_stale?: string;
+    /** Default "10m". */
+    reconcile_interval?: string;
+    /** Default "15m". */
+    targets_refresh?: string;
+  };
 }
 
 /** Base / effective config (redacted, unresolved `${env:}` placeholders). */
@@ -52,13 +120,23 @@ export interface ConfigDoc {
     interval?: string;
   } | null;
   plugins?: Record<string, PluginDoc | null>;
+  effector?: EffectorDoc;
 }
 
 /** JSON Merge Patch (RFC 7396) over ConfigDoc minus the locked keys. `null` deletes. */
-export type OverlayDoc = Omit<ConfigDoc, 'api' | 'daemon' | 'remote_config'> &
+export type OverlayDoc = Omit<
+  ConfigDoc,
+  'api' | 'daemon' | 'remote_config' | 'effector'
+> &
   Record<string, unknown>;
 
-export const LOCKED_KEYS = ['api', 'daemon', 'remote_config'] as const;
+/** Top-level keys an overlay may never set, even to null (API validate.go O3, LockedKeys). */
+export const LOCKED_KEYS = [
+  'api',
+  'daemon',
+  'remote_config',
+  'effector',
+] as const;
 
 /** R25: the API's MaskedValue. Rejected on write. */
 export const REDACTED_MASK = '••••';

@@ -51,6 +51,22 @@ describe('RuleList', () => {
     expect(wrapper.emitted('delete')?.[0]).toEqual([rule]);
   });
 
+  it('keeps the checkbox on the rule state until the parent changes it', async () => {
+    const wrapper = mount(RuleList, {
+      props: { rules: [rule], canUpdate: true },
+      global: { stubs },
+    });
+    const box = () =>
+      wrapper.find('[data-test="rule-enabled"]').element as HTMLInputElement;
+    await wrapper.find('[data-test="rule-enabled"]').setValue(false);
+    expect(wrapper.emitted('toggle')?.[0]).toEqual([rule, false]);
+    // The click is undone: the parent has not changed the rule (yet).
+    expect(box().checked).toBe(true);
+    await wrapper.setProps({ rules: [{ ...rule, enabled: false }] });
+    expect(box().checked).toBe(false);
+    expect(wrapper.find('label').text()).toContain('Off');
+  });
+
   it('hides changes without permission and shows the empty state', () => {
     const wrapper = mount(RuleList, {
       props: { rules: [rule] },
