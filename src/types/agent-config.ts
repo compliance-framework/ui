@@ -87,6 +87,27 @@ export interface RemoteConfigDoc {
   overridable_action_config_flags?: string[];
 }
 
+/**
+ * The top-level `effector` block (API types.go Effector): the webhook listener and defaults for
+ * effector plugins. A locked key: set on the agent host only.
+ */
+export interface EffectorDoc {
+  listen?: string;
+  /** Masked in reports when it carries credentials (R25). */
+  public_url?: string;
+  tls?: { cert?: string; key?: string };
+  /** Default "15m". */
+  stale_after?: string;
+  defaults?: {
+    /** Default "keep". */
+    on_stale?: string;
+    /** Default "10m". */
+    reconcile_interval?: string;
+    /** Default "15m". */
+    targets_refresh?: string;
+  };
+}
+
 /** Base / effective config (redacted, unresolved `${env:}` placeholders). */
 export interface ConfigDoc {
   daemon?: boolean;
@@ -99,13 +120,23 @@ export interface ConfigDoc {
     interval?: string;
   } | null;
   plugins?: Record<string, PluginDoc | null>;
+  effector?: EffectorDoc;
 }
 
 /** JSON Merge Patch (RFC 7396) over ConfigDoc minus the locked keys. `null` deletes. */
-export type OverlayDoc = Omit<ConfigDoc, 'api' | 'daemon' | 'remote_config'> &
+export type OverlayDoc = Omit<
+  ConfigDoc,
+  'api' | 'daemon' | 'remote_config' | 'effector'
+> &
   Record<string, unknown>;
 
-export const LOCKED_KEYS = ['api', 'daemon', 'remote_config'] as const;
+/** Top-level keys an overlay may never set, even to null (API validate.go O3, LockedKeys). */
+export const LOCKED_KEYS = [
+  'api',
+  'daemon',
+  'remote_config',
+  'effector',
+] as const;
 
 /** R25: the API's MaskedValue. Rejected on write. */
 export const REDACTED_MASK = '••••';

@@ -34,7 +34,7 @@ export const NOT_REPORTED_TEXT =
   'No configuration reported yet. The agent may be offline, running a version without remote configuration support, or have remote_config.mode set to off.';
 
 export const LOCKED_LEGEND =
-  'The api, daemon and remote_config sections are set locally on the agent host and cannot be changed from CCF.';
+  'The api, daemon, remote_config and effector sections are set locally on the agent host and cannot be changed from CCF.';
 
 /** R57: overlays are readable by every agent:read holder. */
 export const OVERLAY_SECRETS_NOTICE =

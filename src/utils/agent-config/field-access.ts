@@ -1,7 +1,7 @@
 // Field states on the Effective view (R71), derived per instance from the API's
 // pkg/agentconfig rules (classify.go Classify + WillApply, remoteconfig.go):
-//   forbidden  — `api.*`, `daemon`, `remote_config.*`: set on the agent host, never overlaid
-//                (Classify: locked-key → Forbidden, rejected in every mode);
+//   forbidden  — `api.*`, `daemon`, `remote_config.*`, `effector.*`: set on the agent host,
+//                never overlaid (Classify: locked-key → Forbidden, rejected in every mode);
 //   readonly   — no reporting instance would apply a change there (e.g. every instance is in
 //                report mode, or none has a matching overridable_config_flags entry);
 //   restricted — editable, but some reporting instances would not apply (all of) it;
@@ -92,7 +92,7 @@ export const FORBIDDEN_TOOLTIP = TOOLTIPS['agents.config.field.forbidden'];
 export const EFFECTOR_LOCKED_TOOLTIP =
   TOOLTIPS['agents.config.effector.locked'];
 
-/** `api`, `daemon`, `remote_config` and anything below them (R23, R30). */
+/** `api`, `daemon`, `remote_config`, `effector` and anything below them (R23, R30, O3). */
 export function isForbiddenPointer(ptr: string): boolean {
   const first = parsePointer(ptr)[0];
   return (LOCKED_KEYS as readonly string[]).includes(first ?? '');

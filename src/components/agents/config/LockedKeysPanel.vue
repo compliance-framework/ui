@@ -45,20 +45,23 @@
 </template>
 
 <script setup lang="ts">
-// R71 "forbidden" state: api.*, daemon and remote_config.* are muted, locked and never get a
-// pencil; they can only change on the agent host (file, environment or CLI, R30).
+// R71 "forbidden" state: api.*, daemon, remote_config.* and effector.* are muted, locked and
+// never get a pencil; they can only change on the agent host (file, environment or CLI, R30).
+// The effector block is only needed when an effector plugin is enabled (API types.go), so its
+// rows show only when the host's file sets it, with the API's defaults for unset fields.
 import { computed } from 'vue';
-import type { ConfigDoc } from '@/types/agent-config';
+import type { ConfigDoc, EffectorDoc } from '@/types/agent-config';
 import { FORBIDDEN_TOOLTIP } from '@/utils/agent-config/field-access';
 
 const props = defineProps<{ doc: ConfigDoc | null }>();
+
+const show = (v: unknown, fallback = '—') =>
+  v === undefined || v === null || v === '' ? fallback : String(v);
 
 // api.auth.client_secret is never shown (only client_id).
 const rows = computed(() => {
   const d = props.doc ?? {};
   const rc = d.remote_config ?? {};
-  const show = (v: unknown, fallback = '—') =>
-    v === undefined || v === null || v === '' ? fallback : String(v);
   return [
     { key: 'api.url', value: show(d.api?.url) },
     { key: 'api.auth.client_id', value: show(d.api?.auth?.client_id) },
@@ -81,6 +84,26 @@ const rows = computed(() => {
       key: 'remote_config.allow_local_sources',
       value: show(rc.allow_local_sources, 'false'),
     },
+    ...(d.effector ? effectorRows(d.effector) : []),
   ];
 });
+
+function effectorRows(ef: EffectorDoc) {
+  const df = ef.defaults ?? {};
+  return [
+    { key: 'effector.listen', value: show(ef.listen) },
+    { key: 'effector.public_url', value: show(ef.public_url) },
+    { key: 'effector.tls.cert', value: show(ef.tls?.cert) },
+    { key: 'effector.stale_after', value: show(ef.stale_after, '15m') },
+    { key: 'effector.defaults.on_stale', value: show(df.on_stale, 'keep') },
+    {
+      key: 'effector.defaults.reconcile_interval',
+      value: show(df.reconcile_interval, '10m'),
+    },
+    {
+      key: 'effector.defaults.targets_refresh',
+      value: show(df.targets_refresh, '15m'),
+    },
+  ];
+}
 </script>

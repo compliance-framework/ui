@@ -138,6 +138,23 @@ describe('RawOverlayDialog (R70)', () => {
     expect(ws.draft.isDirty.value).toBe(false);
   });
 
+  it('treats a top-level effector block as a locked key, even with a null value (O3)', async () => {
+    const { wrapper, ws } = await mountDialog();
+    await type(wrapper, 'verbosity: 1\neffector: null\n');
+    expect(wrapper.find('[data-test="yaml-forbidden"]').text()).toContain(
+      'effector',
+    );
+    const diags = JSON.parse(
+      wrapper.find('textarea').attributes('data-diagnostics') ?? '[]',
+    ) as { row: number; message: string }[];
+    expect(diags.map((d) => d.row)).toEqual([2]);
+    expect(diags[0]!.message).toContain('effector:');
+    expect(
+      wrapper.find('[data-test="raw-apply"]').attributes('disabled'),
+    ).toBeDefined();
+    expect(ws.draft.isDirty.value).toBe(false);
+  });
+
   it('shows YAML errors and keeps Apply disabled', async () => {
     const { wrapper } = await mountDialog();
     await type(wrapper, 'plugins: [unclosed\n');
