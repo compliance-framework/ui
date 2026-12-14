@@ -113,4 +113,20 @@ describe('router', () => {
       }).path,
     ).toBe('/dashboards/suggestions/ssp-1');
   });
+
+  it('marks exactly the header destinations as off-nav, so LeftSideNav clears its highlight there', () => {
+    // LeftSideNav reads meta.offNav to tell header destinations (system selector,
+    // profile menu) apart from in-page links, which keep the sidebar highlight.
+    const offNav = router
+      .getRoutes()
+      .filter((r) => r.meta.offNav)
+      .map((r) => r.name)
+      .sort();
+
+    expect(offNav).toEqual([
+      'my-tasks',
+      'preferences',
+      'system-security-plans',
+    ]);
+  });
 });
