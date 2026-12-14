@@ -97,21 +97,14 @@ function onToggle(rule: Rule, enabled: boolean) {
     void applyEnabled(rule, true);
     return;
   }
-  // Accepting reloads once the change is saved; cancelling (or closing) reloads to put the
-  // toggle back. One reload each: a second listRules would abort the first.
-  let accepted = false;
+  // RuleList's checkbox follows `rules` only: cancelling or closing leaves it as it was, and
+  // accepting flips it with the reload after the save.
   confirm.require({
     header: 'Disable effect',
     message: `Disable "${rule.name}"? Every active instance is cleared: blocks are lifted and notifications resolved.`,
     rejectProps: { label: 'Cancel', severity: 'secondary', outlined: true },
     acceptProps: { label: 'Disable', severity: 'danger' },
-    accept: () => {
-      accepted = true;
-      return applyEnabled(rule, false);
-    },
-    onHide: () => {
-      if (!accepted) void load();
-    },
+    accept: () => applyEnabled(rule, false),
   });
 }
 

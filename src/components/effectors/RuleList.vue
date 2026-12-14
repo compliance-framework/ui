@@ -65,13 +65,7 @@
                 :disabled="!canUpdate || busyId === rule.id"
                 :aria-label="`Enable ${rule.name}`"
                 data-test="rule-enabled"
-                @change="
-                  emit(
-                    'toggle',
-                    rule,
-                    ($event.target as HTMLInputElement).checked,
-                  )
-                "
+                @change="onToggle(rule, $event)"
               />
               {{ rule.enabled ? 'On' : 'Off' }}
             </label>
@@ -133,6 +127,19 @@ const emit = defineEmits<{
   toggle: [rule: Rule, enabled: boolean];
   delete: [rule: Rule];
 }>();
+
+/**
+ * A controlled checkbox: the click already flipped the box, so put it back to the rule's state
+ * and let the parent decide. It flips once the parent's rules say so (after a save and
+ * reload); a cancelled confirm or a failed save leaves it as it was. Binding `:checked` alone
+ * would not undo the click: the bound value never changed, so Vue never re-patches it.
+ */
+function onToggle(rule: Rule, event: Event) {
+  const box = event.target as HTMLInputElement;
+  const enabled = box.checked;
+  box.checked = rule.enabled;
+  emit('toggle', rule, enabled);
+}
 
 function degradedCount(rule: Rule): number {
   return rule.actions.filter((a) => a.status === 'degraded').length;
