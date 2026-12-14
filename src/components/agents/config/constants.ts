@@ -16,6 +16,10 @@ export function verbosityLabel(v: unknown): string {
     : `Custom (${String(v)})`;
 }
 
+/** Effector vocabularies (API pkg/agentconfig/types.go OnClearValues, OnStaleValues). */
+export const ON_CLEAR_VALUES = ['revert', 'resolve', 'none'] as const;
+export const ON_STALE_VALUES = ['keep'] as const;
+
 // ---- Mode texts (design §6.1) ----
 
 export const MODE_TEXT = {
@@ -52,6 +56,12 @@ export const CHANGE_REASON_LABELS: Record<string, string> = {
   'config-not-overridable': 'Config key not overridable',
   'new-env-reference': 'Reads a new host environment variable',
   'forbidden-env-reference': 'Forbidden environment variable',
+  'widens-effector': 'Widens what an effector does (forbidden)',
+  'plugin-type': 'Plugin type change (forbidden)',
+  'effector-behavior': 'Effector behaviour (on_clear / on_stale)',
+  'overridable-action-config-flag': 'Overridable action config key',
+  'action-config-not-overridable': 'Action config key not overridable',
+  'action-params': 'Action parameters loosened',
 };
 
 // ---- Apply reasons (R10, R42, wire.go Reasons) ----

@@ -196,6 +196,44 @@ export function configKeyOverridable(
   return false;
 }
 
+/**
+ * Mirrors agentconfig.MatchOverridableActionConfigFlag: each entry is
+ * "<plugin-glob>:<action-glob>:<key-glob>", split at the FIRST TWO ':' (a key glob may hold
+ * ':'), each glob matched against its own segment only. An entry without three non-empty
+ * segments never matches, so a bare "*" does not make every action's config overridable.
+ */
+export function actionConfigKeyOverridable(
+  flags: readonly string[],
+  plugin: string,
+  action: string,
+  key: string,
+): boolean {
+  return flags.some((entry) => {
+    const segs = splitActionConfigFlag(entry);
+    return (
+      !!segs &&
+      pathMatch(segs[0], plugin) &&
+      pathMatch(segs[1], action) &&
+      pathMatch(segs[2], key)
+    );
+  });
+}
+
+/** Go strings.SplitN(entry, ":", 3) with three non-empty segments, else null. */
+export function splitActionConfigFlag(
+  entry: string,
+): [string, string, string] | null {
+  const a = entry.indexOf(':');
+  const b = a < 0 ? -1 : entry.indexOf(':', a + 1);
+  if (b < 0) return null;
+  const segs: [string, string, string] = [
+    entry.slice(0, a),
+    entry.slice(a + 1, b),
+    entry.slice(b + 1),
+  ];
+  return segs.every(Boolean) ? segs : null;
+}
+
 /** Mirrors agentconfig.MatchTrustedSource. */
 export function sourceTrusted(
   globs: readonly string[],

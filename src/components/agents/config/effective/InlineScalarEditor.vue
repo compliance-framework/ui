@@ -87,7 +87,7 @@
 <script setup lang="ts">
 // Small inline editor for one scalar field (R69). It edits a local value; Apply writes it to
 // the pending-changes draft. R56 everywhere: "file value" omits the key, "agent default"
-// (schedule) and protocol "Auto" write null.
+// (schedule), protocol "Auto" and the effector defaults (on_clear, on_stale) write null.
 import { computed, ref } from 'vue';
 import InputText from '@/volt/InputText.vue';
 import PrimaryButton from '@/volt/PrimaryButton.vue';
@@ -102,7 +102,11 @@ import {
   GO_DURATION_RE,
   validateCron5,
 } from '@/utils/agent-config/cron5';
-import { VERBOSITY_OPTIONS } from '../constants';
+import {
+  ON_CLEAR_VALUES,
+  ON_STALE_VALUES,
+  VERBOSITY_OPTIONS,
+} from '../constants';
 import { definedInAnyBase, setStringKey } from './emptyValue';
 import type { ScalarKind } from './scalar';
 
@@ -142,7 +146,9 @@ const placeholder = computed(() => {
 // ---- select kinds ----
 type Choice = string | number | boolean;
 const FILE = '__file__';
+/** An explicit null: the agent / plugin default applies (R56). */
 const AUTO = '__auto__';
+const NULLABLE: ScalarKind[] = ['protocol', 'on_clear', 'on_stale'];
 const options = computed<{ label: string; value: Choice }[]>(() => {
   switch (props.kind) {
     case 'bool':
@@ -163,6 +169,18 @@ const options = computed<{ label: string; value: Choice }[]>(() => {
         { label: '1', value: 1 },
         { label: '2', value: 2 },
       ];
+    case 'on_clear':
+      return [
+        { label: 'File value', value: FILE },
+        { label: "Plugin's default", value: AUTO },
+        ...ON_CLEAR_VALUES.map((v) => ({ label: v, value: v })),
+      ];
+    case 'on_stale':
+      return [
+        { label: 'File value', value: FILE },
+        { label: 'Default (keep)', value: AUTO },
+        ...ON_STALE_VALUES.map((v) => ({ label: v, value: v })),
+      ];
     default:
       return [];
   }
@@ -175,7 +193,7 @@ function initialChoice(): Choice {
       return effectiveValue;
     return FILE;
   }
-  if (overlayValue === null) return props.kind === 'protocol' ? AUTO : FILE;
+  if (overlayValue === null) return NULLABLE.includes(props.kind) ? AUTO : FILE;
   return overlayValue as Choice;
 }
 const startChoice = initialChoice();
@@ -192,6 +210,8 @@ const error = computed(() => {
     const e = validateCron5(v);
     return e ? `Invalid schedule: ${e}` : '';
   }
+  if (props.kind === 'count' && !/^\d+$/.test(v))
+    return 'Use a whole number (0 = the agent default)';
   if (props.kind === 'duration') {
     if (!GO_DURATION_RE.test(v))
       return 'Use a Go duration such as 30s, 5m or 1h';
@@ -226,6 +246,11 @@ function apply() {
     else draft.set(props.ptr, choice.value);
   } else {
     const v = props.kind === 'text' ? text.value : text.value.trim();
+    if (props.kind === 'count' && v) {
+      draft.set(props.ptr, Number(v));
+      emit('done');
+      return;
+    }
     // A config / label key (removable) follows the map editor's rule (emptyValue.ts): empty
     // unsets a key a file defines and keeps "" for an overlay-only key. Other fields: empty
     // always means the file value.

@@ -31,6 +31,13 @@ const CHANGE_REASONS = [
   'config-not-overridable',
   'new-env-reference',
   'forbidden-env-reference',
+  // effector_classify.go
+  'widens-effector',
+  'plugin-type',
+  'effector-behavior',
+  'overridable-action-config-flag',
+  'action-config-not-overridable',
+  'action-params',
 ];
 const APPLY_REASONS = [
   'unsafe-changes',

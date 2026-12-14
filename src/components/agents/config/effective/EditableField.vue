@@ -2,7 +2,7 @@
   <div
     class="min-w-0"
     :data-test="`field-${ptr}`"
-    :data-state="access.state"
+    :data-state="locked ? 'forbidden' : access.state"
     :data-pending="pending ? 'true' : undefined"
   >
     <div class="flex flex-wrap items-center gap-2">
@@ -10,15 +10,15 @@
       <span
         class="min-w-0"
         :class="{
-          'text-gray-400 dark:text-slate-500': access.state === 'forbidden',
+          'text-gray-400 dark:text-slate-500': forbidden,
         }"
       >
         <slot />
       </span>
       <AccessIcon
-        v-if="access.state === 'forbidden' || showAccess"
-        :state="access.state"
-        :text="access.state === 'forbidden' ? FORBIDDEN_TOOLTIP : accessText"
+        v-if="forbidden || showAccess"
+        :state="forbidden ? 'forbidden' : access.state"
+        :text="forbidden ? lockText : accessText"
       />
       <button
         v-if="editable"
@@ -75,16 +75,17 @@
 //   editable   — every instance would apply a change: pencil only;
 //   restricted — some would not: pencil + shield naming them and why;
 //   readonly   — none would: no pencil, an info icon explains why;
-//   forbidden  — locked keys: lock icon, never editable.
+//   forbidden  — locked keys, effector type / effect, or a `locked` reason: lock icon, never
+//                editable.
 // Without agent:configure every field is read-only and the access hints are hidden (they
 // describe what an edit would do).
 import { computed, ref } from 'vue';
 import SecondaryButton from '@/volt/SecondaryButton.vue';
 import { useWorkspace } from '@/composables/agent-config/useConfigWorkspace';
 import {
-  FORBIDDEN_TOOLTIP,
   accessTooltip,
   fieldAccess,
+  forbiddenTooltip,
 } from '@/utils/agent-config/field-access';
 import { getAt } from '@/utils/agent-config/json-pointer';
 import AccessIcon from './AccessIcon.vue';
@@ -101,8 +102,13 @@ const props = withDefaults(
     removable?: boolean;
     /** Show the pending value next to the pill (scalars). */
     showPendingValue?: boolean;
+    /**
+     * Locked whatever the instances, with this reason (e.g. an effector field whose only
+     * possible change would widen the effector). '' = not locked.
+     */
+    locked?: string;
   }>(),
-  { kind: 'text', removable: false, showPendingValue: true },
+  { kind: 'text', removable: false, showPendingValue: true, locked: '' },
 );
 
 const ws = useWorkspace();
@@ -113,12 +119,16 @@ const access = computed(() =>
   ws ? ws.accessAt(props.ptr) : fieldAccess(props.ptr, []),
 );
 const accessText = computed(() => accessTooltip(access.value));
+const forbidden = computed(
+  () => !!props.locked || access.value.state === 'forbidden',
+);
+const lockText = computed(() => props.locked || forbiddenTooltip(props.ptr));
 /** Shields / read-only hints are for users who may edit (agent:configure). */
 const showAccess = computed(
   () => !!ws && ws.ready.value && ws.canConfigure.value,
 );
 const editable = computed(
-  () => !!ws && ws.ready.value && ws.canEditPointer(props.ptr),
+  () => !props.locked && !!ws && ws.ready.value && ws.canEditPointer(props.ptr),
 );
 const pending = computed(() => !!ws && ws.draft.pendingAt(props.ptr));
 

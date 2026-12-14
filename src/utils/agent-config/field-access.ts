@@ -16,6 +16,13 @@
 // only if it accepts the plugin's source (installVerdict); its fields apply there only then.
 // Adding a plugin (addPluginAccess) follows the same rule.
 //
+// Effector fields (effector_classify.go, docs/effectors/effector-interface.md "Remote
+// configuration"): an overlay may only make an effector do less, in every mode. A plugin's
+// `type` and an action's `effect` are forbidden pointers (effectorLocked); the other widening
+// changes (an added action or include pattern, a removed exclude pattern, publish_targets
+// turned on, an added rule kind or cleared rule_kinds) share a pointer with a narrowing one, so
+// the Effective view offers only the narrowing controls and locks the rest.
+//
 // ADVISORY: the decision is made per field, before a value is known. The preview (and the
 // agents) decide on the actual values: a value-dependent rule (a source that the host already
 // uses, a new ${env:} reference in a config value) can still change the verdict for a
@@ -32,7 +39,13 @@ import type {
 } from '@/types/agent-config';
 import { getAt, parsePointer, pointer } from './json-pointer';
 import { isPlainObject } from './merge-patch';
-import { configKeyOverridable, pathMatch, sourceTrusted } from './glob';
+import {
+  actionConfigKeyOverridable,
+  configKeyOverridable,
+  pathMatch,
+  sourceTrusted,
+  splitActionConfigFlag,
+} from './glob';
 
 export type FieldState = 'editable' | 'restricted' | 'readonly' | 'forbidden';
 
@@ -76,11 +89,33 @@ export interface AccessContext {
 }
 
 export const FORBIDDEN_TOOLTIP = TOOLTIPS['agents.config.field.forbidden'];
+export const EFFECTOR_LOCKED_TOOLTIP =
+  TOOLTIPS['agents.config.effector.locked'];
 
 /** `api`, `daemon`, `remote_config` and anything below them (R23, R30). */
 export function isForbiddenPointer(ptr: string): boolean {
   const first = parsePointer(ptr)[0];
   return (LOCKED_KEYS as readonly string[]).includes(first ?? '');
+}
+
+/**
+ * A plugin's `type` and an action's `effect`: every change there is forbidden in every mode
+ * (effector_classify.go plugin-type / widens-effector).
+ */
+export function isEffectorLockedPointer(ptr: string): boolean {
+  const t = parsePointer(ptr);
+  if (t[0] !== 'plugins') return false;
+  return (
+    (t.length === 3 && t[2] === 'type') ||
+    (t.length === 5 && t[2] === 'actions' && t[4] === 'effect')
+  );
+}
+
+/** Why the forbidden field at `ptr` is locked. */
+export function forbiddenTooltip(ptr: string): string {
+  return isEffectorLockedPointer(ptr)
+    ? EFFECTOR_LOCKED_TOOLTIP
+    : FORBIDDEN_TOOLTIP;
 }
 
 export function instanceLabel(i: AgentInstanceSummary): string {
@@ -107,6 +142,7 @@ export function normalizedRemoteConfig(inst: AgentInstanceSummary) {
     mode: inst.mode || rc.mode || '',
     trusted: rc.trusted_sources ?? [],
     flags: rc.overridable_config_flags ?? [],
+    actionFlags: rc.overridable_action_config_flags ?? [],
     allowLocal: rc.allow_local_sources ?? false,
   };
 }
@@ -126,6 +162,15 @@ const REASON_REENABLE_ENV =
   'apply_safe: re-enabling a plugin this host disabled re-checks its ${env:} references (needs apply_all)';
 const NO_TRUSTED_POLICIES =
   'apply_safe without trusted_sources: only removing or reordering entries applies; a new entry needs apply_all';
+
+const REASON_EFFECTOR_BEHAVIOR =
+  'apply_safe: on_clear and on_stale change what an effector does (needs apply_all)';
+const REASON_ACTION_PARAMS =
+  'apply_safe: params.defaults and removing a params.locked entry need apply_all';
+const REASON_ACTION_PARAMS_LOCKED =
+  'apply_safe: only adding a params.locked entry applies; removing one needs apply_all';
+const REASON_REENABLE_EFFECTOR =
+  're-enabling an effector plugin this host disabled widens what it does (forbidden in every mode)';
 
 const YES: InstanceVerdict = { verdict: 'yes', reason: '' };
 const no = (reason: string): InstanceVerdict => ({ verdict: 'no', reason });
@@ -194,6 +239,59 @@ export function instanceFieldVerdict(
       return rc.trusted.length
         ? YES
         : { verdict: 'partial', reason: NO_TRUSTED_POLICIES };
+    case 'on_stale':
+      return t.length === 3 ? no(REASON_EFFECTOR_BEHAVIOR) : YES;
+    case 'actions':
+      return actionFieldVerdict(t, rc.actionFlags);
+    default:
+      return YES;
+  }
+}
+
+/**
+ * apply_safe verdicts under `plugins.<p>.actions` (effector_classify.go classifyAction):
+ *   - an action or the map: removing an action is Safe (adding one is forbidden, never offered);
+ *   - `on_clear`, `on_stale`: Unsafe (effector-behavior);
+ *   - `params.defaults`: Unsafe; `params.locked`: adding an entry is Safe, removing one Unsafe
+ *     ('partial');
+ *   - `config.<k>`: Safe iff MatchOverridableActionConfigFlag(plugin, action, k); the whole
+ *     `config` map needs an entry whose plugin and action globs match;
+ *   - everything else (description, targets, rule_kinds, publish_targets, targets_refresh):
+ *     Safe in the narrowing direction, the only one offered.
+ */
+function actionFieldVerdict(
+  t: string[],
+  actionFlags: readonly string[],
+): InstanceVerdict {
+  const [, plugin, , action, field, sub] = t;
+  if (t.length < 5) return YES;
+  switch (field) {
+    case 'on_clear':
+    case 'on_stale':
+      return no(REASON_EFFECTOR_BEHAVIOR);
+    case 'params':
+      if (sub === 'defaults') return no(REASON_ACTION_PARAMS);
+      return { verdict: 'partial', reason: REASON_ACTION_PARAMS_LOCKED };
+    case 'config': {
+      if (sub === undefined) {
+        const any = actionFlags.some((f) => {
+          const segs = splitActionConfigFlag(f);
+          return (
+            !!segs && pathMatch(segs[0], plugin) && pathMatch(segs[1], action)
+          );
+        });
+        return any
+          ? YES
+          : no(
+              `apply_safe without overridable_action_config_flags for ${plugin}:${action}: action config changes need apply_all`,
+            );
+      }
+      return actionConfigKeyOverridable(actionFlags, plugin, action, sub)
+        ? YES
+        : no(
+            `apply_safe without an overridable_action_config_flags entry for ${plugin}:${action}:${sub}`,
+          );
+    }
     default:
       return YES;
   }
@@ -423,8 +521,29 @@ function hostFileVerdict(
 }
 
 /**
- * instanceFieldVerdict, plus the rules that need the host's file (hostFileVerdict) and the
- * install rule for a plugin the host's file lacks.
+ * classify.go: re-enabling a plugin the host's file disables is Forbidden in every apply mode
+ * when it is an effector (in the file or the overlay). null = the rule does not apply.
+ */
+function effectorReenableVerdict(
+  t: string[],
+  inst: AgentInstanceSummary,
+  base: ConfigDoc | null | undefined,
+  overlay: OverlayDoc | null | undefined,
+): InstanceVerdict | null {
+  if (t[0] !== 'plugins' || t.length !== 3 || t[2] !== 'enabled') return null;
+  if (modeVerdict(normalizedRemoteConfig(inst).mode)) return null;
+  const filePlugin = base?.plugins?.[t[1]];
+  if (!isPlainObject(filePlugin) || filePlugin.enabled !== false) return null;
+  const ov = overlay?.plugins?.[t[1]];
+  const effector =
+    filePlugin.type === 'effector' ||
+    (isPlainObject(ov) && ov.type === 'effector');
+  return effector ? no(REASON_REENABLE_EFFECTOR) : null;
+}
+
+/**
+ * instanceFieldVerdict, plus the rules that need the host's file (hostFileVerdict,
+ * effectorReenableVerdict) and the install rule for a plugin the host's file lacks.
  */
 function verdictAt(
   ptr: string,
@@ -434,6 +553,7 @@ function verdictAt(
   const t = parsePointer(ptr);
   const base = ctx.bases?.get(inst.instanceId);
   const field =
+    effectorReenableVerdict(t, inst, base, ctx.overlay) ??
     hostFileVerdict(t, inst, base, ctx.overlay) ??
     instanceFieldVerdict(ptr, inst);
   if (field.verdict === 'no' || t[0] !== 'plugins' || t.length < 2) {
@@ -495,7 +615,7 @@ export function fieldAccess(
   ptr: string,
   ctx: AccessContext | readonly AgentInstanceSummary[],
 ): FieldAccess {
-  if (isForbiddenPointer(ptr)) {
+  if (isForbiddenPointer(ptr) || isEffectorLockedPointer(ptr)) {
     return { state: 'forbidden', restrictions: [], total: 0, applying: 0 };
   }
   const c = contextOf(ctx);
