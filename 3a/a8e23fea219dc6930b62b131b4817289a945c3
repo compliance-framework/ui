@@ -1,0 +1,29 @@
+lisa-addressed:
+---
+Comment (src/views/workflow-instances/WorkflowInstancesIndexView.vue:2):
+**[Must-fix] CORE-TEST-001 · New behaviour without a test**
+
+Commit `ab1a1244` is a `fix:` that changes what Workflow Instances shows with no active system: the shared `NoActiveSystem` card instead of the red `Message` box. No spec covers it. `WorkflowInstancesIndexView` has no spec at all, so nothing fails if the page goes back to the old box or if the `v-if="!hasSSP"` branch breaks.
+
+**Why:** Untested behaviour regresses silently and the next refactor removes it without anyone noticing.
+**Fix:** Add `src/views/workflow-instances/__tests__/WorkflowInstancesIndexView.spec.ts`. With no `securityPlan` in the system store, assert that `NoActiveSystem` renders with `subject="workflow instances"` and that no list request is made. With an active SSP, assert that it does not render. Stub the composables the way the other `NoActiveSystem` hosts' specs do (`RisksView.spec.ts`, `EvidenceView.spec.ts`).
+
+<sub>ccf-review · b47136ee81e5 · rules@567886e300eb</sub>
+Replies:
+**lisa implementation guidance:** Plan: add src/views/workflow-instances/__tests__/WorkflowInstancesIndexView.spec.ts. Mock @/stores/system with a reactive securityPlan, @/composables/workflows (listInstances/listDefinitions as vi.fn spies), usePermissions and vue-router, following WorkflowInstanceExecutionsView.spec.ts. Cases: no SSP renders NoActiveSystem with subject 'workflow instances' and calls neither listInstances nor listDefinitions; with an SSP, NoActiveSystem is absent and listInstances is called.
+
+<!-- lisa-guidance-posted -->
+---
+Comment (src/views/LeftSideNav.vue:null):
+**[Should-fix] CORE-DUP-001 · Logic or literal duplicated where it must stay in sync**
+
+`OFF_NAV_ROUTES` repeats the routes that `ProfileDropdown.vue` (`/my-tasks`, `/preferences`) and `ActiveSystemSelector.vue` (`system-security-plans`, `system-security-plans-create`) link to. The two must stay equal: a new header or profile-menu link that isn't added here leaves the last sidebar item lit, which is the bug this commit fixes. The PR body names the trade-off, but nothing ties the two places together.
+
+**Why:** Copies drift: one gets fixed or changed and the other does not.
+**Fix:** Mark the header destinations once, at the route level, for example `meta: { offNav: true }` on `system-security-plans`, `preferences` and `my-tasks` in `src/router/index.ts`. Then have the watcher check `route.matched.some(r => r.meta.offNav)`. If the path-prefix fallback for flat siblings like `/system-security-plans/create` matters, also check the meta of the route that prefix resolves to. A new header route then opts in where it is defined, and the spec can assert it from the router rather than from a separate list.
+
+<sub>ccf-review · 64690c9dc504 · rules@567886e300eb</sub>
+Replies:
+**lisa implementation guidance:** Plan: add meta.offNav: true to the system-security-plans, preferences and my-tasks routes in src/router/index.ts. In LeftSideNav.vue, derive the list once from router.getRoutes() (routes whose meta.offNav is set) instead of the hard-coded OFF_NAV_ROUTES, and keep checking each with routeIsUnder so flat siblings such as /system-security-plans/create and /system-security-plans/:id still match through the path-prefix fallback. Update LeftSideNavActiveSection.spec.ts's test router to set meta.offNav on those three routes, so the spec asserts the router-driven behaviour.
+
+<!-- lisa-guidance-posted -->
