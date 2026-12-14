@@ -319,7 +319,13 @@ function matchingSection(): ActiveSection | undefined {
 // The exception is pages reached from the header rather than the sidebar (the system
 // selector's SSP list and editor, the profile menu's Preferences and My Tasks). Landing on
 // one of those means the user has left the sidebar, so the highlight is cleared instead.
-const OFF_NAV_ROUTES = ['system-security-plans', 'preferences', 'my-tasks'];
+// Those routes opt in with `meta: { offNav: true }` where they are defined, and
+// routeIsUnder's path-prefix fallback also covers their flat siblings
+// (e.g. /system-security-plans/create and /system-security-plans/:id).
+const offNavRouteNames = router
+  .getRoutes()
+  .filter((r) => r.meta.offNav && r.name)
+  .map((r) => String(r.name));
 
 const activeSection = ref<ActiveSection>(matchingSection() ?? {});
 watch(
@@ -328,7 +334,7 @@ watch(
     const matched = matchingSection();
     if (matched !== undefined) {
       activeSection.value = matched;
-    } else if (OFF_NAV_ROUTES.some((name) => routeIsUnder(name))) {
+    } else if (offNavRouteNames.some((name) => routeIsUnder(name))) {
       activeSection.value = {};
     }
   },

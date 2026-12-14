@@ -50,6 +50,9 @@ const routeNames = [
   'workflow:index',
 ];
 
+// Routes the real router marks `meta: { offNav: true }` (reached from the header).
+const offNavRoutes = ['system-security-plans', 'preferences', 'my-tasks'];
+
 // Nav routes whose real path matters to the tests below (path-prefix matching).
 const realPaths: Record<string, string> = {
   'catalog-list': '/catalogs',
@@ -67,6 +70,8 @@ function createTestRouter() {
         path: realPaths[name] ?? `/${name.replace(':', '-')}`,
         name,
         component: { template: '<div />' },
+        // Mirrors the real router: header destinations opt out of the sidebar highlight.
+        meta: { offNav: offNavRoutes.includes(name) },
       })),
       // A Configure System tab other than Overview, never itself a nav item.
       {
