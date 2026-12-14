@@ -1,0 +1,9 @@
+lisa-design:
+- Effector type and action effect are forbidden pointers in field-access (isEffectorLockedPointer), with their own tooltip; every other widening change shares a pointer with a narrowing one, so the UI offers only the narrowing control and locks the field (EditableField `locked`) when only widening is left (publish_targets off, one include pattern, rule_kinds of 0-1 kinds).
+- rule_kinds can only shrink from a list of 2+ kinds; narrowing an empty list (classify: safe) is not offered because only the agent knows which kinds the plugin supports. Spec says "remove kinds from a non-empty list".
+- The last include pattern and the last action cannot be removed: validate.go requires at least one of each.
+- params.locked is a 'partial' verdict on apply_safe (adding safe, removing unsafe), like policies without trusted_sources.
+- Re-enabling an effector plugin the host file disables is refused in every apply mode (classify.go widens-effector), handled before the apply_all short-cut.
+- Effector cards hide schedule, policies and policy_data (validate.go rejects them on effectors); collector cards are unchanged.
+- Plugin-level timings render only when set (spec); action config / param defaults non-string values can only be removed inline (no string coercion).
+- Lists are edited from the draft-effective value (placeholder base + draft) and written whole (RFC 7396), like PolicySourcesEditor; the API preview stays the authority for hosts whose files differ.
