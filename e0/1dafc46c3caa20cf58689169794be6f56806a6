@@ -1,0 +1,5 @@
+lisa-selfreview:
+pass 1 (approve; gate green: lint, format:check, type-check, test:unit 2277/2277):
+- CORE-SIZE-001: 1094 non-test + 609 test changed lines (34 non-test from the requested RuleList fix); over the 1000 limit, so the PR carries size-exception with the reason in the body. Templates are Prettier-expanded EditableField blocks; no logic left to cut without dropping a spec item.
+- nit (deferred): editing a field of a removed action re-creates it through setAt, the same "un-remove" behaviour the plugin card already has for removed plugins.
+- nit (deferred): "Actions (n)" counts removed-by-overlay actions too (they are listed, greyed).
