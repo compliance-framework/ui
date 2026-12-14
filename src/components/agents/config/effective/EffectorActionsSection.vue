@@ -31,7 +31,12 @@
       <h5 class="mb-2 text-sm font-semibold text-gray-900 dark:text-slate-200">
         Actions ({{ actions.length }})
       </h5>
-      <p v-if="!actions.length" class="text-sm text-gray-500">No actions.</p>
+      <p
+        v-if="!actions.length"
+        class="text-sm text-gray-500 dark:text-slate-400"
+      >
+        No actions.
+      </p>
       <div class="space-y-2">
         <EffectorAction
           v-for="act in actions"

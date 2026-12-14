@@ -5,7 +5,9 @@
         class="text-xs font-medium tracking-wide text-gray-500 uppercase dark:text-slate-400"
         >{{ label }}</span
       >
-      <span v-if="!has(ptr)" class="text-[0.7rem] text-gray-400"
+      <span
+        v-if="!has(ptr)"
+        class="text-[0.7rem] text-gray-400 dark:text-slate-500"
         >(file value)</span
       >
       <FieldHints :ptr="ptr" @reset="draft.unset(ptr)" />
@@ -34,7 +36,12 @@
           </button>
         </span>
       </li>
-      <li v-if="!entries.length" class="text-xs text-gray-500">None.</li>
+      <li
+        v-if="!entries.length"
+        class="text-xs text-gray-500 dark:text-slate-400"
+      >
+        None.
+      </li>
     </ul>
     <form v-if="addable" class="flex items-center gap-2" @submit.prevent="add">
       <InputText

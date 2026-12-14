@@ -147,6 +147,13 @@ async function openEditor(w: VueWrapper, ptr: string) {
 const overlayAt = (ws: ConfigWorkspace, ptr: string) =>
   getAt(ws.draft.overlay.value, ptr);
 
+/** The volt Select passes its options and value through to PrimeVue as attrs. */
+const selectAttrs = (select: VueWrapper) =>
+  select.vm.$attrs as {
+    options: { label: string; value: unknown }[];
+    modelValue: unknown;
+  };
+
 describe('effector actions on Effective → Summary', () => {
   beforeEach(() => resetAgentDrafts());
 
@@ -295,6 +302,39 @@ describe('effector actions on Effective → Summary', () => {
       await editor.find('form').trigger('submit');
       expect(overlayAt(ws, `${A}/on_clear`)).toBe('none');
     });
+
+    it.each([
+      ['on_clear', "Plugin's default"],
+      ['on_stale', 'Default (keep)'],
+    ])('the %s default option writes null (R56)', async (key, label) => {
+      const { wrapper, ws } = await mountCard('slack');
+      const editor = await openEditor(wrapper, `${A}/${key}`);
+      const select = editor.findComponent(Select);
+      const opt = selectAttrs(select).options.find((o) => o.label === label)!;
+      await select.vm.$emit('update:modelValue', opt.value);
+      await editor.find('form').trigger('submit');
+      expect(ws.draft.overlay.value).toEqual({
+        plugins: { slack: { actions: { notify: { [key]: null } } } },
+      });
+    });
+
+    it.each([
+      ['on_clear', "Plugin's default"],
+      ['on_stale', 'Default (keep)'],
+    ])(
+      'an overlay null at %s reopens on the default option, not "File value"',
+      async (key, label) => {
+        const { wrapper } = await mountCard('slack', {
+          plugins: { slack: { actions: { notify: { [key]: null } } } },
+        });
+        const editor = await openEditor(wrapper, `${A}/${key}`);
+        const { options, modelValue } = selectAttrs(
+          editor.findComponent(Select),
+        );
+        const selected = options.find((o) => o.value === modelValue);
+        expect(selected?.label).toBe(label);
+      },
+    );
 
     it('changes and removes action config keys and param defaults', async () => {
       const { wrapper, ws } = await mountCard('slack');
