@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.16.0](https://github.com/compliance-framework/ui/compare/v2.15.3...v2.16.0) (2026-12-15)
+
+
+### Features
+
+* **agent-config:** show effector actions on Effective summary with overlay-safe edits ([#456](https://github.com/compliance-framework/ui/issues/456)) ([f570074](https://github.com/compliance-framework/ui/commit/f570074cfb0e2daca40d235eb75ac051e532aaa6))
+* effectors ([#448](https://github.com/compliance-framework/ui/issues/448)) ([ae29b44](https://github.com/compliance-framework/ui/commit/ae29b44bbfbcf1b4ec67e26f719caeb1dd8b80d9))
+* **filters:** publish compliance badges for saved filters ([#440](https://github.com/compliance-framework/ui/issues/440)) ([b072457](https://github.com/compliance-framework/ui/commit/b0724578a40c1dfe1b9651d58b3ddeb01a7f59b6))
+* replace the default Vue favicon with the CCF logo ([#450](https://github.com/compliance-framework/ui/issues/450)) ([6aa5f3c](https://github.com/compliance-framework/ui/commit/6aa5f3c59462ca63d2fb9b14300928513086d333))
+
+
+### Bug Fixes
+
+* **components:** keep a filter's SSP binding when linking it to a component ([#441](https://github.com/compliance-framework/ui/issues/441)) ([63cf87a](https://github.com/compliance-framework/ui/commit/63cf87ac06f5a18e0ac13f5ba753a16653af2851))
+* **deps:** patch OS packages in nginx:stable-alpine (ALPINE-CVE-2026-107493, ALPINE-CVE-2026-107494, ALPINE-CVE-2026-11979, ALPINE-CVE-2026-121482, and 9 more) ([#443](https://github.com/compliance-framework/ui/issues/443)) ([7d91f84](https://github.com/compliance-framework/ui/commit/7d91f84e3581229749934de75fa76a9c0b184f94))
+* edge case fixes for empty states, sidebar highlight and preferences saves ([#453](https://github.com/compliance-framework/ui/issues/453)) ([068ad08](https://github.com/compliance-framework/ui/commit/068ad08dff37cbf23c74a673123da4a4d0ef7e87))
+* **effectors:** form validation, naming and CEL editor usability ([#451](https://github.com/compliance-framework/ui/issues/451)) ([4c93d0a](https://github.com/compliance-framework/ui/commit/4c93d0adc6ecc2bfe62aa71050c5a1391e207b89))
+* make sidebar folder headers behave like the links ([#452](https://github.com/compliance-framework/ui/issues/452)) ([68f32a9](https://github.com/compliance-framework/ui/commit/68f32a9d725731994ea125160d82a23b6f4a35e3))
+
 ## [2.15.3](https://github.com/compliance-framework/ui/compare/v2.15.2...v2.15.3) (2026-12-02)
 
 
