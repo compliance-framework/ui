@@ -100,6 +100,10 @@
   "overrides": {
     "@tailwindcss/typography": {
       "postcss-selector-parser": "^6.1.5"
+    },
+    "minimatch@<11.0.10": "^11.0.13",
+    "js-beautify": {
+      "glob": "^14.0.6"
     }
   },
   "prettier": {
