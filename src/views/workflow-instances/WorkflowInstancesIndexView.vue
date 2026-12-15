@@ -1,17 +1,5 @@
 <template>
-  <div v-if="!hasSSP" class="space-y-3">
-    <Message severity="error" variant="outlined">
-      <div class="space-y-2 text-gray-700 dark:text-slate-200">
-        <h4 class="text-base font-semibold">
-          System Security Plan not selected
-        </h4>
-        <p>
-          You have not selected a system security plan for managing instances.
-        </p>
-        <p>Please choose an SSP before creating workflow instances.</p>
-      </div>
-    </Message>
-  </div>
+  <NoActiveSystem v-if="!hasSSP" subject="workflow instances" />
   <div v-else>
     <div class="flex justify-between items-center mb-6">
       <div>
@@ -258,7 +246,7 @@ import RouterLinkButton from '@/components/RouterLinkButton.vue';
 import Select from '@/volt/Select.vue';
 import Badge from '@/volt/Badge.vue';
 import Dialog from '@/volt/Dialog.vue';
-import Message from '@/volt/Message.vue';
+import NoActiveSystem from '@/components/system/NoActiveSystem.vue';
 import WorkflowInstanceCreateForm from './partials/WorkflowInstanceCreateForm.vue';
 import { useToggle } from '@/composables/useToggle';
 import { useSystemStore } from '@/stores/system';

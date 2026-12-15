@@ -8,7 +8,6 @@
       :risks="allRisks"
       :loading="loadingAnySsp"
       :error="globalError"
-      :context-missing="false"
       :ssp-id="null"
       :ssp-map="sspTitleMap"
       :risk-ssp-ids="riskSspIdMap"

@@ -32,7 +32,6 @@
             :risks="risks || []"
             :loading="loading"
             :error="error ? String(error) : null"
-            :context-missing="contextMissing"
             :ssp-id="sspId"
             title="SSP Risk Register"
             @risk-created="handleRiskCreated"

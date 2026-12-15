@@ -118,19 +118,6 @@ describe('RiskRegisterPanel', () => {
     expect(wrapper.text()).toContain('Failed to load risks');
   });
 
-  it('renders context missing state', () => {
-    const wrapper = mount(RiskRegisterPanel, {
-      props: {
-        risks: [],
-        loading: false,
-        contextMissing: true,
-      },
-      global: { stubs: globalStubs },
-    });
-
-    expect(wrapper.text()).toContain('System Security Plan not selected');
-  });
-
   it('renders risk summary stats', () => {
     const risks: Risk[] = [
       createMockRisk({ uuid: 'risk-1', status: 'open' }),

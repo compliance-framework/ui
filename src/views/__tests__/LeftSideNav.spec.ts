@@ -23,6 +23,7 @@ vi.mock('vue-router', () => ({
     resolve: () => {
       throw new Error('not registered');
     },
+    getRoutes: () => [],
   }),
   RouterLink: {
     name: 'RouterLink',

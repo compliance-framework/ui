@@ -3,22 +3,6 @@
     <p class="text-gray-500 dark:text-slate-400">Loading risks...</p>
   </div>
 
-  <Message v-else-if="contextMissing" severity="error" variant="outlined">
-    <div class="space-y-2 text-gray-700 dark:text-slate-200">
-      <h4 class="text-base font-semibold">System Security Plan not selected</h4>
-      <p>No System Security Plan has been selected for editing.</p>
-      <p>
-        Please return to the
-        <RouterLink
-          :to="{ name: 'system-security-plans' }"
-          class="font-medium underline text-blue-600 dark:text-blue-300"
-          >SSP Page
-        </RouterLink>
-        to select one
-      </p>
-    </div>
-  </Message>
-
   <div v-else-if="error" class="text-center py-8">
     <p class="text-red-500">Error loading risks: {{ error }}</p>
   </div>
@@ -646,7 +630,6 @@ import {
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import { type Risk } from '@/oscal';
 import Dialog from '@/volt/Dialog.vue';
-import Message from '@/volt/Message.vue';
 import PrimaryButton from '@/volt/PrimaryButton.vue';
 import TertiaryButton from '@/volt/TertiaryButton.vue';
 import RiskCreateForm from '@/components/risk/RiskCreateForm.vue';
@@ -690,7 +673,6 @@ const props = withDefaults(
     risks: Risk[];
     loading?: boolean;
     error?: string | null;
-    contextMissing?: boolean;
     sspId?: string | null;
     sspMap?: Record<string, string>;
     riskSspIds?: Record<string, string>;
@@ -702,7 +684,6 @@ const props = withDefaults(
   {
     loading: false,
     error: null,
-    contextMissing: false,
     sspId: null,
     sspMap: undefined,
     riskSspIds: undefined,

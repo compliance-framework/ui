@@ -833,6 +833,7 @@ const authenticatedRoutes = [
       import('../views/system-security-plans/SystemSecurityPlanListView.vue'),
     meta: {
       requiresAuth: true,
+      offNav: true,
     },
   },
   {
@@ -1158,6 +1159,7 @@ const authenticatedRoutes = [
     component: () => import('../views/MyTasksView.vue'),
     meta: {
       requiresAuth: true,
+      offNav: true,
     },
   },
   {
@@ -1166,6 +1168,7 @@ const authenticatedRoutes = [
     component: () => import('../views/PreferencesView.vue'),
     meta: {
       requiresAuth: true,
+      offNav: true,
     },
   },
   {
