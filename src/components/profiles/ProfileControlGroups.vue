@@ -33,13 +33,17 @@ import ProfileControlEditor from '@/components/profiles/ProfileControlEditor.vue
 import { useProfileControlGroups } from './useProfileControlGroups';
 import type { ProfileSelectControlByID } from '@/oscal';
 import { createControlList } from '@/composables/useControlList';
-import { ref } from 'vue';
+import { computed } from 'vue';
 
 const props = defineProps<{
   groups: (ProfileSelectControlByID & { _newId?: string })[];
-  catalog: string;
+  catalog?: string;
 }>();
-const catalogUUID = ref<string[]>([props.catalog]);
+// Follow the prop: the parent resolves the catalog once both the imports and
+// the back-matter have loaded, which can be after this component mounts.
+const catalogUUID = computed<string[]>(() =>
+  props.catalog ? [props.catalog] : [],
+);
 const { createGroup, removeGroup } = useProfileControlGroups();
 const { controls } = createControlList(catalogUUID);
 </script>
