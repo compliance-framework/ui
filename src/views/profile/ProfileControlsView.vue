@@ -215,7 +215,9 @@ async function save(imp: Import) {
   }
 }
 
-watch(imports, async () => {
+// Imports point at back-matter resources, so the map can only be built once
+// both have loaded, in whichever order they arrive.
+watch([imports, backmatter], () => {
   importedCatalogsByUUID.value = {};
   importedCatalogsByHref.value = {};
   if (!imports.value) return;
