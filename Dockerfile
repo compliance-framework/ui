@@ -17,7 +17,7 @@ RUN npm run build
 FROM nginx:stable-alpine@sha256:f0727776f9401cbf050049551a438f4a5343b007220b14c9432af54a0bb9a849 AS production
 # image-scan:os-patches begin
 # Managed by compliance-framework/workflows image-scan (docs/image-scan.md#os-package-patches); removed once the base image ships the fixes.
-RUN apk upgrade --no-cache busybox busybox-binsh libcrypto3 libssl3 libxml2 ssl_client zlib
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client zlib
 # image-scan:os-patches end
 # Pick up Alpine package fixes the nginx base image hasn't been rebuilt with yet. Mounting the
 # apk-index stage ties this layer's cache key to the Alpine package indexes, so it re-runs when
