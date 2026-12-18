@@ -160,6 +160,22 @@ const { execute: addImportExecute } = useDataApi<Import>(
   { immediate: false },
 );
 
+// The API leaves out empty lists, since an empty array is never valid OSCAL, but
+// the control group editors add to these lists in place, so give them one to add to.
+watch(
+  imports,
+  (list) => {
+    for (const imp of list ?? []) {
+      imp.includeControls ??= [];
+      imp.excludeControls ??= [];
+      for (const group of [...imp.includeControls, ...imp.excludeControls]) {
+        group.withIds ??= [];
+      }
+    }
+  },
+  { immediate: true },
+);
+
 const catalogDialogVisible = ref(false);
 
 const importedCatalogsCount = computed<number>(
