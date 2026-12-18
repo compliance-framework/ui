@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.16.1](https://github.com/compliance-framework/ui/compare/v2.16.0...v2.16.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **deps:** patch OS packages in nginx:stable-alpine (ALPINE-CVE-2026-140044, ALPINE-CVE-2026-4738) ([#459](https://github.com/compliance-framework/ui/issues/459)) ([a3b6ba3](https://github.com/compliance-framework/ui/commit/a3b6ba3a0382148a1104ec27404e125981cc3194))
+* **profiles:** resolve the imported catalog when back-matter loads after imports ([#458](https://github.com/compliance-framework/ui/issues/458)) ([f927ca3](https://github.com/compliance-framework/ui/commit/f927ca32eb81ddb1285ab8d897ccf9f42aee9180))
+
 ## [2.16.0](https://github.com/compliance-framework/ui/compare/v2.15.3...v2.16.0) (2026-12-15)
 
 
