@@ -120,4 +120,19 @@ describe('ProfileControlsView', () => {
 
     expect(catalogProps(wrapper)).toEqual(['catalog-1', 'catalog-1']);
   });
+
+  it('gives the control group editors empty lists when the API leaves them out', async () => {
+    const wrapper = mountView();
+
+    await resolve(api.imports, [
+      { href: '#resource-1', includeControls: [{}] },
+    ]);
+    await resolve(api.backmatter, backmatter);
+    await flushPromises();
+
+    const groups = wrapper
+      .findAllComponents(ProfileControlGroupsStub)
+      .map((group) => group.props('groups'));
+    expect(groups).toEqual([[{ withIds: [] }], []]);
+  });
 });
